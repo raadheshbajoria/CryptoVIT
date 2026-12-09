@@ -88,6 +88,40 @@ from the saved results by `scripts/summarize_results.py`; full table with per-cl
 - The block scheme is the weaker cipher. Changing one pixel changes about 20.5% of the output for the
   per-pixel scheme and exactly one pixel for the block scheme, against about 99.6% for a good cipher.
 
+### One model for nine medical image types (MedMix)
+
+`config=medmix` trains a single model on nine single-label 28x28 MedMNIST sets at once: skin
+(DermaMNIST), blood, colon pathology, chest X-ray (pneumonia), retina OCT, breast ultrasound,
+abdominal CT (OrganA), kidney tissue and fundus (RetinaMNIST), 56 classes in one label space. Up to
+10,000 training images per set (63,341 in total, a fixed seeded subset), 30 epochs, block2
+encryption, tested on the full official test sets (79,844 images). One run (seed 42) per row.
+
+| Variant | Input | Accuracy | Balanced accuracy | Macro AUC | Macro F1 | Train time (min) |
+|---|---|---|---|---|---|---|
+| A | plaintext | 61.1% | 70.4% | 0.976 | 0.672 | 34 |
+| B | block2-encrypted | 57.8% | 66.1% | 0.969 | 0.623 | 34 |
+| D | block2-encrypted | 59.3% | 67.9% | 0.968 | 0.652 | 95 |
+
+Balanced accuracy per dataset:
+
+| Dataset | A | B | D |
+|---|---|---|---|
+| blood | 93.8% | 92.7% | 91.9% |
+| chest X-ray (pneumonia) | 87.7% | 82.6% | 84.2% |
+| abdominal CT (OrganA) | 84.9% | 76.8% | 83.4% |
+| breast ultrasound | 81.4% | 78.6% | 74.8% |
+| colon pathology | 78.6% | 78.5% | 77.5% |
+| retina OCT | 71.3% | 59.7% | 64.3% |
+| skin (DermaMNIST) | 57.4% | 56.2% | 57.9% |
+| kidney tissue | 41.6% | 34.4% | 36.9% |
+| fundus (RetinaMNIST) | 38.6% | 35.8% | 35.4% |
+
+- Every model tells which of the nine image types it is looking at for at least 98.8% of test images.
+- Encryption costs 4.3 (B) and 2.5 (D) points of balanced accuracy on average; most of the loss is
+  on retina OCT, abdominal CT and kidney tissue.
+- On skin the combined models match or beat the skin-only models above (57.4% vs 53.3% plaintext,
+  57.9% vs 54.9% encrypted): training on the other image types does not hurt.
+
 ## Installation
 
 Python 3.10 or newer. A CUDA build of PyTorch is recommended for training.
@@ -116,6 +150,19 @@ python scripts/make_demo_pack.py --block 2 --variant D --replace-demo-images
 
 # API (port 8000) and dashboard (port 8501); add --block 2 for the block-scheme models
 python scripts/start_demo.py
+
+# one model for nine medical image types; stops after ~4 h and resumes on the next run
+python scripts/compute_medmix_stats.py
+python scripts/run_ablation.py config=medmix config=block2 ablation.variants=A,B,D \
+    ablation.max_hours=4 training.epochs=30 paths.experiments_dir=experiments/medmix
+
+# hospital/cloud demo: the client encrypts locally, the server only sees the encrypted image
+python scripts/start_demo.py --dataset-config medmix --block 2 --experiments experiments/medmix
+python scripts/client_demo.py demo_images/1_safe_melanoma_test846.png
+
+# known-plaintext attack and key binding (writes docs/ATTACKS.md)
+python scripts/attack_analysis.py config=medmix config=block2 \
+    paths.experiments_dir=experiments/medmix --key-binding
 ```
 
 Training is resumable: state is saved after every epoch and rerunning a command continues where it
@@ -125,6 +172,7 @@ stopped; finished variants are skipped. In the dashboard, upload a 28x28 test im
 ### API
 
 `GET /health`, `POST /encrypt`, `POST /decrypt`, `POST /predict`, `POST /predict_plaintext`,
+`POST /predict_ciphertext` (an image the client already encrypted; no key sent),
 `POST /compare`, `GET /results`, `GET /metrics`, `GET /model_info`. Interactive docs at `/docs`.
 
 ## Configuration
@@ -177,6 +225,7 @@ tests/               unit tests
 
 - `docs/RESULTS.md` - every result row with per-class sensitivity
 - `docs/SECURITY.md` - measured security properties of the schemes
+- `docs/ATTACKS.md` - known-plaintext attack and key binding of the trained models
 - `docs/REVIEW_GUIDE.md` - talk track, demo script and likely questions
 - `docs/TRAINING_LOG.md` - timestamped log of how the project was built and trained
 

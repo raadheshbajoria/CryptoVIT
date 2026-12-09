@@ -100,3 +100,20 @@ class TestAPIEndpoints:
         enc_data = enc_pred_resp.json()
         assert "class_name" in enc_data
         assert "confidence" in enc_data
+
+
+def test_predict_ciphertext_needs_no_key(client):
+    from cryptovit.encryption import encrypt
+
+    rng = np.random.default_rng(7)
+    plain = rng.integers(0, 256, (28, 28, 3), dtype=np.uint8)
+    enc, _ = encrypt(plain, "client_side_key", scheme="block2")
+    buf = io.BytesIO()
+    Image.fromarray(enc).save(buf, format="PNG")
+    resp = client.post(
+        "/predict_ciphertext",
+        files={"file": ("enc.png", buf.getvalue(), "image/png")},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert {"class_name", "confidence", "top5"} <= set(data)

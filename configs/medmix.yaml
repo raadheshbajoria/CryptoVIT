@@ -1,0 +1,28 @@
+# One model for 9 single-label 28x28 MedMNIST sets (56 classes in one label space).
+# Use with config=block2 for the block-encrypted variants.
+dataset:
+  name: medmix
+  num_classes: 56
+  medmnist_size: 28
+  medmix:
+    domains: [dermamnist, bloodmnist, pathmnist, pneumoniamnist, octmnist,
+              breastmnist, organamnist, tissuemnist, retinamnist]
+    train_cap: 10000   # max training images per domain (null = all)
+    val_cap: 1000      # max validation images per domain
+    test_cap: null     # full official test sets
+  augmentation:
+    random_crop: false
+    random_horizontal_flip: false
+    # plaintext (variant A) statistics; recompute with scripts/compute_medmix_stats.py
+    mean: [0.4959, 0.4141, 0.4488]
+    std: [0.3302, 0.2847, 0.2932]
+
+model:
+  num_classes: 56
+
+training:
+  epochs: 30
+  early_stopping_patience: 8
+  warmup_epochs: 2
+  class_weights: balanced
+  select_metric: balanced_accuracy

@@ -7,6 +7,7 @@ import logging
 import sys
 import time
 from pathlib import Path
+from typing import Optional
 
 import torch
 import torch.nn as nn
@@ -18,6 +19,12 @@ from cryptovit.datasets import (
     get_class_names,
     get_dataloaders,
 )
+from cryptovit.datasets.medmix_dataset import (
+    is_medmix,
+    load_medmix_splits,
+    medmix_domains,
+    per_domain_metrics,
+)
 from cryptovit.datasets.medmnist_dataset import is_medmnist, load_medmnist_splits
 from cryptovit.evaluation import evaluate_model, print_metrics_table
 from cryptovit.models.cryptovit import CryptoViT
@@ -25,7 +32,11 @@ from cryptovit.models.patch_embedding import CryptoPatchEmbedding
 from cryptovit.models.positional_encoding import KeyAwarePositionalEncoding
 from cryptovit.models.vit import VisionTransformer
 from cryptovit.training import Trainer
-from cryptovit.training.trainer import build_class_weights, split_batch_for_memory
+from cryptovit.training.trainer import (
+    TimeBudgetReached,
+    build_class_weights,
+    split_batch_for_memory,
+)
 from cryptovit.utils.config import get_device, load_config
 from cryptovit.utils.logging_setup import setup_logging
 from cryptovit.utils.seed import set_seed
@@ -94,6 +105,14 @@ def _get_loaders(variant: str, cfg, data_root: Path):
     if variant == "A":
         return get_dataloaders(cfg, data_root=data_root, seed=cfg.project.seed)
 
+    if is_medmix(cfg.dataset.name):
+        train_b, val_b, test_b = load_medmix_splits(
+            cfg, data_root / "medmnist", seed=cfg.project.seed
+        )
+        return build_encrypted_loaders(
+            cfg, train_b, test_b, ENCRYPTION_KEY, seed=cfg.project.seed, base_val=val_b
+        )
+
     if is_medmnist(cfg.dataset.name):
         train_b, val_b, test_b = load_medmnist_splits(
             cfg.dataset.name,
@@ -112,7 +131,14 @@ def _get_loaders(variant: str, cfg, data_root: Path):
     )
 
 
-def run_variant(variant: str, cfg, device: torch.device, exp_dir: Path, loaders=None) -> dict:
+def run_variant(
+    variant: str,
+    cfg,
+    device: torch.device,
+    exp_dir: Path,
+    loaders=None,
+    deadline: Optional[float] = None,
+) -> dict:
     logger.info("\n%s\nVariant %s\n%s", "=" * 50, variant, "=" * 50)
     cfg = _variant_cfg(variant, cfg)
     logger.info(
@@ -145,7 +171,7 @@ def run_variant(variant: str, cfg, device: torch.device, exp_dir: Path, loaders=
         class_weights=build_class_weights(cfg, train_l),
     )
     t0 = time.time()
-    history = trainer.fit(train_l, val_l, resume=True)
+    history = trainer.fit(train_l, val_l, resume=True, deadline=deadline)
     train_time = time.time() - t0
 
     trainer.load_best_checkpoint()
@@ -156,11 +182,25 @@ def run_variant(variant: str, cfg, device: torch.device, exp_dir: Path, loaders=
         test_l,
         device,
         use_amp=use_amp,
-        class_names=get_class_names(cfg.dataset.name),
+        class_names=get_class_names(
+            cfg.dataset.name, medmix_domains(cfg) if is_medmix(cfg.dataset.name) else None
+        ),
         num_classes=cfg.dataset.num_classes,
         key_embedding=key_embedding,
     )
     print_metrics_table(results)
+
+    if is_medmix(cfg.dataset.name):
+        results["per_domain"] = per_domain_metrics(results["confusion_matrix"], medmix_domains(cfg))
+        for dom, m in results["per_domain"].items():
+            logger.info(
+                "  %-15s acc=%.4f  bal_acc=%.4f  domain_recognition=%.4f  (n=%d)",
+                dom,
+                m["accuracy"],
+                m["balanced_accuracy"],
+                m["domain_recognition"],
+                m["num_samples"],
+            )
 
     results["variant"] = variant
     results["train_time_s"] = train_time
@@ -201,7 +241,16 @@ def main() -> None:
     if unknown:
         raise SystemExit(f"Unknown variants {unknown}; choose from {ALL_VARIANTS}.")
 
+    max_hours = OmegaConf.select(cfg, "ablation.max_hours", default=None)
+    deadline = time.time() + float(max_hours) * 3600 if max_hours else None
+    min_left_s = 20 * 60
+    if deadline:
+        logger.info(
+            "Session time budget: %.1f h (stops after an epoch; rerun to resume)", max_hours
+        )
+
     all_results = {}
+    paused = False
     for variant in variants:
         result_path = exp_dir / f"result_{variant}.json"
         if result_path.exists():
@@ -209,13 +258,22 @@ def main() -> None:
             all_results[variant] = json.loads(result_path.read_text())
             continue
 
+        if paused or (deadline and deadline - time.time() < min_left_s):
+            paused = True
+            logger.info("Not enough session time left to start variant %s.", variant)
+            continue
+
         _free_gpu_memory(device)
 
         for attempt in (1, 2):
             try:
-                results = run_variant(variant, cfg, device, exp_dir)
+                results = run_variant(variant, cfg, device, exp_dir, deadline=deadline)
                 result_path.write_text(json.dumps(results, indent=2))
                 all_results[variant] = results
+                break
+            except TimeBudgetReached as exc:
+                logger.info("Variant %s paused: %s", variant, exc)
+                paused = True
                 break
             except Exception as exc:
                 logger.error(
@@ -225,6 +283,10 @@ def main() -> None:
                     torch.cuda.empty_cache()
                 if attempt == 2:
                     all_results[variant] = {"error": str(exc)}
+
+    if paused:
+        logger.info("Session ended on its time budget. Run the same command again to continue.")
+        return
 
     out_path = exp_dir / "ablation_results.json"
     with open(out_path, "w") as f:

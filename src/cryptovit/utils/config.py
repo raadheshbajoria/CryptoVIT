@@ -61,7 +61,15 @@ def _validate_config(cfg: DictConfig) -> None:
         "bloodmnist": 8,
         "pneumoniamnist": 2,
         "octmnist": 4,
+        "breastmnist": 2,
+        "organamnist": 11,
+        "tissuemnist": 8,
+        "retinamnist": 5,
     }
+    if cfg.dataset.name == "medmix":
+        from cryptovit.datasets.medmix_dataset import medmix_domains, medmix_num_classes
+
+        num_classes_map["medmix"] = medmix_num_classes(medmix_domains(cfg))
     allowed_datasets = set(num_classes_map)
     if cfg.dataset.name not in allowed_datasets:
         raise ValueError(

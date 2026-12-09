@@ -128,14 +128,17 @@ class ClassifierService:
     @property
     def class_names(self) -> List[str]:
         from cryptovit.datasets import get_class_names
+        from cryptovit.datasets.medmix_dataset import is_medmix, medmix_domains
 
-        return get_class_names(self.cfg.dataset.name)
+        domains = medmix_domains(self.cfg) if is_medmix(self.cfg.dataset.name) else None
+        return get_class_names(self.cfg.dataset.name, domains)
 
     @property
     def native_size(self) -> int:
+        from cryptovit.datasets.medmix_dataset import is_medmix
         from cryptovit.datasets.medmnist_dataset import is_medmnist
 
-        if is_medmnist(self.cfg.dataset.name):
+        if is_medmnist(self.cfg.dataset.name) or is_medmix(self.cfg.dataset.name):
             return int(self.cfg.dataset.get("medmnist_size", 28))
         return 32
 
@@ -169,9 +172,26 @@ class ClassifierService:
         stats = None
         try:
             from cryptovit.datasets.encrypted_dataset import compute_encrypted_stats
+            from cryptovit.datasets.medmix_dataset import (
+                is_medmix,
+                load_medmix_splits,
+                stats_indices,
+            )
             from cryptovit.datasets.medmnist_dataset import is_medmnist, load_medmnist_splits
 
-            if is_medmnist(self.cfg.dataset.name):
+            if is_medmix(self.cfg.dataset.name):
+                root = Path(self.cfg.paths.project_root) / self.cfg.paths.raw_dir / "medmnist"
+                train_base = load_medmix_splits(
+                    self.cfg, root, download=False, seed=int(self.cfg.project.seed)
+                )[0]
+                stats = compute_encrypted_stats(
+                    train_base,
+                    self.train_key,
+                    stats_indices(len(train_base)),
+                    transient_steps=self.transient_steps,
+                    scheme=self.scheme,
+                )
+            elif is_medmnist(self.cfg.dataset.name):
                 root = Path(self.cfg.paths.project_root) / self.cfg.paths.raw_dir / "medmnist"
                 train_base = load_medmnist_splits(
                     self.cfg.dataset.name, root, size=self.native_size, download=False
@@ -264,10 +284,12 @@ class ClassifierService:
     def predict_encrypted(
         self,
         img_np: np.ndarray,
-        key: str,
+        key: Optional[str],
         variant: Optional[str] = None,
         encrypt_first: bool = True,
     ) -> Dict:
+        if encrypt_first and key is None:
+            raise ValueError("A key is needed to encrypt the image on the server.")
         variant = variant or self.preferred_variant
         if variant not in self.models or not VARIANT_INFO[variant]["encrypted"]:
             candidates = [v for v in ("D", "C", "B") if v in self.models]

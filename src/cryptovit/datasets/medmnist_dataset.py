@@ -18,6 +18,10 @@ MEDMNIST_DATASETS: Dict[str, Tuple[str, int]] = {
     "bloodmnist": ("BloodMNIST", 8),
     "pneumoniamnist": ("PneumoniaMNIST", 2),
     "octmnist": ("OCTMNIST", 4),
+    "breastmnist": ("BreastMNIST", 2),
+    "organamnist": ("OrganAMNIST", 11),
+    "tissuemnist": ("TissueMNIST", 8),
+    "retinamnist": ("RetinaMNIST", 5),
 }
 
 

@@ -134,6 +134,11 @@ def get_dataloaders(
     if is_medmnist(dataset_name):
         return get_medmnist_dataloaders(cfg, data_root, download, seed)
 
+    from cryptovit.datasets.medmix_dataset import get_medmix_dataloaders, is_medmix
+
+    if is_medmix(dataset_name):
+        return get_medmix_dataloaders(cfg, data_root, download, seed)
+
     batch_train: int = cfg.training.batch_size
     batch_eval: int = cfg.evaluation.batch_size
     num_workers: int = cfg.dataset.num_workers
@@ -225,12 +230,15 @@ def compute_dataset_stats(
     return mean.tolist(), std.tolist()
 
 
-def get_class_names(dataset_name: str) -> List[str]:
+def get_class_names(dataset_name: str, domains: Optional[List[str]] = None) -> List[str]:
+    from cryptovit.datasets.medmix_dataset import is_medmix, medmix_class_names
     from cryptovit.datasets.medmnist_dataset import (
         is_medmnist,
         medmnist_class_names,
     )
 
+    if is_medmix(dataset_name):
+        return medmix_class_names(domains)
     if is_medmnist(dataset_name):
         return medmnist_class_names(dataset_name)
     if dataset_name == "cifar10":

@@ -184,6 +184,29 @@ async def predict_encrypted(
         raise HTTPException(status_code=500, detail=str(e)) from e
 
 
+@app.post("/predict_ciphertext")
+async def predict_ciphertext(
+    file: UploadFile = File(...),
+    variant: Optional[str] = Form(default=None),
+):
+    """Classify an image the client already encrypted. No key and no plaintext reach the server."""
+    svc = _require_service()
+    try:
+        enc_np = _load_upload(await file.read())
+        result = svc.predict_encrypted(
+            enc_np,
+            None,
+            variant=variant.upper() if variant else None,
+            encrypt_first=False,
+        )
+        _last_metrics["last_ciphertext_prediction"] = result.get("class_name")
+        return JSONResponse(content=result)
+    except KeyError as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e)) from e
+
+
 @app.post("/predict_plaintext")
 async def predict_plaintext(file: UploadFile = File(...)):
     svc = _require_service()

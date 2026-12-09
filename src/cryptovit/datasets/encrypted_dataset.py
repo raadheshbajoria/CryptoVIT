@@ -167,10 +167,15 @@ def build_encrypted_loaders(
     else:
         train_idx, val_idx = list(range(len(base_train))), None
     scheme = cfg.encryption.get("scheme", "v1")
+    stats_idx = train_idx
+    if hasattr(base_train, "sample_domains"):
+        from cryptovit.datasets.medmix_dataset import stats_indices
+
+        stats_idx = [train_idx[i] for i in stats_indices(len(train_idx))]
     stats = compute_encrypted_stats(
         base_train,
         key,
-        train_idx,
+        stats_idx,
         transient_steps=cfg.encryption.transient_steps,
         scheme=scheme,
     )

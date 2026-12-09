@@ -58,6 +58,10 @@ def build_class_weights(cfg: DictConfig, train_loader: DataLoader) -> Optional[t
     return weights
 
 
+class TimeBudgetReached(RuntimeError):
+    """Raised when a training session's time budget is used up; rerun to resume."""
+
+
 def split_batch_for_memory(
     batch_size: int, accumulation_steps: int, max_micro_batch: int
 ) -> Tuple[int, int]:
@@ -218,6 +222,7 @@ class Trainer:
         train_loader: DataLoader,
         val_loader: DataLoader,
         resume: bool = False,
+        deadline: Optional[float] = None,
     ) -> Dict[str, List[float]]:
         t = self.cfg.training
         steps_per_epoch = math.ceil(len(train_loader) / self.accum_steps)
@@ -313,6 +318,12 @@ class Trainer:
                     self.patience,
                 )
                 break
+            if deadline is not None and epoch < self.epochs and time.time() + elapsed > deadline:
+                if self.tb_writer:
+                    self.tb_writer.close()
+                raise TimeBudgetReached(
+                    f"Time budget reached after epoch {epoch}; rerun the same command to resume."
+                )
 
         if self.tb_writer:
             self.tb_writer.close()
