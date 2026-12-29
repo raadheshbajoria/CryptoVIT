@@ -1,0 +1,72 @@
+{
+  "checkpoint": {
+    "bytes": 6384010,
+    "path": "..\\CryptoVIT\\experiments\\review_baseline_20261022_211230\\checkpoints\\checkpoint_periodic_epoch0001.pt",
+    "recorded_sha256": null,
+    "sha256": "6c6db642fa0a5ed7e0a7fce736c8822fb426a32a27fd7660390fc82dd27b5703"
+  },
+  "cipher": {
+    "held_out_test_sets": [],
+    "key_fingerprints": [],
+    "key_policy": null,
+    "scheme": null,
+    "scheme_evidence": "plaintext run: no encryption block recorded",
+    "system": null
+  },
+  "data": {
+    "dataset": "cifar10",
+    "limit_per_split": null,
+    "manifest_sha256": null,
+    "samples_per_split": null,
+    "split_indices_sha256": null,
+    "split_source": null
+  },
+  "generated": {
+    "by": "cryptovit.evaluation.provenance",
+    "utc": "2026-12-13T09:23:24+00:00"
+  },
+  "metrics": {
+    "test_accuracy": null,
+    "test_balanced_accuracy": null
+  },
+  "model": {
+    "architecture": {
+      "attn_dropout": 0.0,
+      "depth": 4,
+      "drop_path_rate": 0.1,
+      "dropout": 0.1,
+      "embed_dim": 96,
+      "family": "vit_standard",
+      "image_size": 96,
+      "in_channels": 3,
+      "mlp_ratio": 4.0,
+      "num_classes": 10,
+      "num_heads": 3,
+      "patch_size": 16,
+      "pool": "cls"
+    },
+    "family": "vit_standard",
+    "image_size": 96,
+    "input_spec": "cifar10_96",
+    "name": "vit_tiny",
+    "num_classes": 10,
+    "params": 525994,
+    "patch_size": 16,
+    "tokens": 37
+  },
+  "run": {
+    "best_epoch": null,
+    "checkpoint_role": "intermediate",
+    "created_utc": null,
+    "epochs_completed": null,
+    "experiment": "review_baseline_20261022_211230",
+    "git_commit": null,
+    "protocol": "plaintext",
+    "seed": null,
+    "smoke": false
+  },
+  "schema_version": 1,
+  "warnings": [
+    "metadata best_checkpoint is a different file than this sidecar's checkpoint"
+  ]
+}

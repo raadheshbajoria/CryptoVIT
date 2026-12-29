@@ -1,0 +1,70 @@
+{
+  "checkpoint": {
+    "bytes": 6384302,
+    "path": "..\\CryptoVIT\\experiments\\review_baseline_20261022_211230\\checkpoints\\checkpoint_epoch0005_acc0.3110.pt",
+    "recorded_sha256": null,
+    "sha256": "e722babfa4e901d34d93b37f4a431128894a0aa998e6271a80930d71f1380676"
+  },
+  "cipher": {
+    "held_out_test_sets": [],
+    "key_fingerprints": [],
+    "key_policy": null,
+    "scheme": null,
+    "scheme_evidence": "plaintext run: no encryption block recorded",
+    "system": null
+  },
+  "data": {
+    "dataset": "cifar10",
+    "limit_per_split": null,
+    "manifest_sha256": null,
+    "samples_per_split": null,
+    "split_indices_sha256": null,
+    "split_source": null
+  },
+  "generated": {
+    "by": "cryptovit.evaluation.provenance",
+    "utc": "2026-12-13T09:23:24+00:00"
+  },
+  "metrics": {
+    "test_accuracy": 0.3139,
+    "test_balanced_accuracy": null
+  },
+  "model": {
+    "architecture": {
+      "attn_dropout": 0.0,
+      "depth": 4,
+      "drop_path_rate": 0.1,
+      "dropout": 0.1,
+      "embed_dim": 96,
+      "family": "vit_standard",
+      "image_size": 96,
+      "in_channels": 3,
+      "mlp_ratio": 4.0,
+      "num_classes": 10,
+      "num_heads": 3,
+      "patch_size": 16,
+      "pool": "cls"
+    },
+    "family": "vit_standard",
+    "image_size": 96,
+    "input_spec": "cifar10_96",
+    "name": "vit_tiny",
+    "num_classes": 10,
+    "params": 525994,
+    "patch_size": 16,
+    "tokens": 37
+  },
+  "run": {
+    "best_epoch": null,
+    "checkpoint_role": "best",
+    "created_utc": null,
+    "epochs_completed": null,
+    "experiment": "review_baseline_20261022_211230",
+    "git_commit": null,
+    "protocol": "plaintext",
+    "seed": null,
+    "smoke": false
+  },
+  "schema_version": 1,
+  "warnings": []
+}

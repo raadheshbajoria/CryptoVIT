@@ -103,6 +103,12 @@ class TestAPIEndpoints:
 
 
 def test_predict_ciphertext_needs_no_key(client):
+    """P6-B F2: the keyless path must not fall back to the training key.
+
+    In this configuration only the key-conditioned variant D is loaded, so a
+    keyless ciphertext request must fail explicitly. It must not run D with
+    the training key or run D unconditioned.
+    """
     from cryptovit.encryption import encrypt
 
     rng = np.random.default_rng(7)
@@ -114,6 +120,5 @@ def test_predict_ciphertext_needs_no_key(client):
         "/predict_ciphertext",
         files={"file": ("enc.png", buf.getvalue(), "image/png")},
     )
-    assert resp.status_code == 200
-    data = resp.json()
-    assert {"class_name", "confidence", "top5"} <= set(data)
+    assert resp.status_code == 500
+    assert "no fallback" in resp.json()["detail"]

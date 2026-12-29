@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import logging
 import math
 import time
@@ -16,7 +17,23 @@ from torch.optim.lr_scheduler import LambdaLR
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
+from cryptovit.evaluation.batch_compat import unpack_batch
+from cryptovit.models.key_conditioning import KeyConditioning
+
 logger = logging.getLogger(__name__)
+
+
+def _move_key_to_device(key, device):
+    if key is None:
+        return None
+    if isinstance(key, KeyConditioning):
+        return key.to(device)
+    if isinstance(key, torch.Tensor):
+        return key.to(device, non_blocking=True)
+    raise TypeError(
+        "key representation must be a KeyConditioning, a legacy torch.Tensor "
+        f"or None; got {type(key).__name__}"
+    )
 
 
 def _cosine_schedule_with_warmup(
@@ -145,12 +162,14 @@ class Trainer:
         experiment_dir: Path,
         key_embedding: Optional[torch.Tensor] = None,
         class_weights: Optional[torch.Tensor] = None,
+        provenance: Optional[dict] = None,
     ):
         self.model = model.to(device)
         self.cfg = cfg
         self.device = device
         self.experiment_dir = Path(experiment_dir)
-        self.key_embedding = key_embedding.to(device) if key_embedding is not None else None
+        self.key_embedding = _move_key_to_device(key_embedding, device)
+        self.provenance = copy.deepcopy(provenance) if provenance is not None else None
 
         t = cfg.training
         self.epochs: int = t.epochs
@@ -243,6 +262,7 @@ class Trainer:
             steps_per_epoch,
             warmup_steps,
         )
+        self._write_provenance(status="running")
 
         start_epoch, finished = 1, False
         if resume:
@@ -292,7 +312,7 @@ class Trainer:
             if score > self._best_val_acc:
                 self._best_val_acc = score
                 self._no_improve = 0
-                self.ckpt_manager.save(
+                best_path = self.ckpt_manager.save(
                     self.model,
                     self.optimizer,
                     epoch,
@@ -303,6 +323,7 @@ class Trainer:
                         "select_metric": self.select_metric,
                     },
                 )
+                self._write_provenance(status="running", checkpoint_path=best_path)
                 logger.info("  New best %s: %.4f", self.select_metric, score)
             else:
                 self._no_improve += 1
@@ -328,6 +349,7 @@ class Trainer:
         if self.tb_writer:
             self.tb_writer.close()
 
+        self._write_provenance(status="finished")
         return self.history
 
     @property
@@ -375,10 +397,60 @@ class Trainer:
         )
         return state["epoch"] + 1, bool(state["finished"])
 
-    def _forward(self, images: torch.Tensor) -> torch.Tensor:
-        if self.key_embedding is None:
+    def _write_provenance(
+        self,
+        status: str,
+        checkpoint_path: Optional[Path] = None,
+    ) -> None:
+        """Write the run record, and a sidecar for a new best checkpoint.
+
+        A Trainer without a provenance record writes nothing, so the existing
+        training paths are unchanged.
+        """
+        if self.provenance is None:
+            return
+        from cryptovit.evaluation.provenance import (
+            checkpoint_sha256,
+            write_provenance,
+            write_run_provenance,
+        )
+
+        record = copy.deepcopy(self.provenance)
+        run = record.setdefault("run", {})
+        run["status"] = status
+        run["epochs_completed"] = len(self.history["train_loss"])
+        run["best_val_acc"] = self._best_val_acc
+        run["experiment_dir"] = str(self.experiment_dir)
+        metrics = record.setdefault("metrics", {})
+        metrics["best_val_score"] = self._best_val_acc
+
+        if checkpoint_path is not None:
+            checkpoint = Path(checkpoint_path)
+            record["checkpoint"] = {
+                "path": str(checkpoint),
+                "sha256": checkpoint_sha256(checkpoint),
+                "bytes": checkpoint.stat().st_size,
+            }
+            write_provenance(
+                record, checkpoint.parent / (checkpoint.name + ".provenance.json")
+            )
+        else:
+            write_run_provenance(record, self.experiment_dir)
+
+    def _forward(
+        self,
+        images: torch.Tensor,
+        batch_key=None,
+    ) -> torch.Tensor:
+        """Forward one batch with its own key, else the fixed key, else none.
+
+        No key is invented: a strict model raises, and a legacy optional model
+        keeps its documented keyless path.
+        """
+        key = batch_key if batch_key is not None else self.key_embedding
+        if key is None:
             return self.model(images)
-        return self.model(images, key_embedding=self.key_embedding)
+        return self.model(images, key_embedding=key)
 
     def _train_epoch(self, loader: DataLoader, epoch: int) -> Tuple[float, float]:
         self.model.train()
@@ -394,12 +466,14 @@ class Trainer:
             desc=f"Train {epoch}/{self.epochs}",
             leave=False,
         )
-        for step, (images, labels) in pbar:
+        for step, batch in pbar:
+            images, labels, batch_key = unpack_batch(batch)
             images = images.to(self.device, non_blocking=True)
             labels = labels.to(self.device, non_blocking=True)
+            batch_key = _move_key_to_device(batch_key, self.device)
 
             with autocast(self.device.type, enabled=self.use_amp):
-                logits = self._forward(images)
+                logits = self._forward(images, batch_key)
                 loss = self.criterion(logits, labels)
                 loss = loss / self.accum_steps
 
@@ -444,12 +518,14 @@ class Trainer:
         total_samples = 0
         class_correct = class_count = None
 
-        for images, labels in tqdm(loader, desc="Val", leave=False):
+        for batch in tqdm(loader, desc="Val", leave=False):
+            images, labels, batch_key = unpack_batch(batch)
             images = images.to(self.device, non_blocking=True)
             labels = labels.to(self.device, non_blocking=True)
+            batch_key = _move_key_to_device(batch_key, self.device)
 
             with autocast(self.device.type, enabled=self.use_amp):
-                logits = self._forward(images)
+                logits = self._forward(images, batch_key)
                 loss = self.criterion(logits, labels)
 
             total_loss += loss.item() * labels.size(0)

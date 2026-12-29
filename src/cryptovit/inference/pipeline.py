@@ -58,7 +58,9 @@ def build_variant_model(name: str, cfg: DictConfig) -> nn.Module:
         return VisionTransformer(**common)
     if name == "C":
         return VisionTransformer(**common, patch_embedding_cls=CryptoPatchEmbedding)
-    return CryptoViT(**common, hidden_dim=64, key_embed_dim=256)
+    return CryptoViT(
+        **common, hidden_dim=64, key_embed_dim=256, key_contract="required"
+    )
 
 
 def find_best_checkpoint(checkpoint_dir: Path) -> Optional[Path]:
@@ -247,18 +249,31 @@ class ClassifierService:
         return enc
 
     @torch.no_grad()
-    def _classify(self, variant: str, tensor: torch.Tensor, key: Optional[str]) -> Dict:
+    def _classify(
+        self,
+        variant: str,
+        tensor: torch.Tensor,
+        key: Optional[str],
+        expected_fingerprint: Optional[str] = None,
+    ) -> Dict:
         if variant not in self.models:
             raise KeyError(f"Variant {variant} is not loaded.")
         model = self.models[variant]
         tensor = tensor.to(self.device)
         if variant == "D":
-            from cryptovit.models.positional_encoding import KeyAwarePositionalEncoding
+            from cryptovit.models.key_conditioning import derive_key_conditioning
 
-            key_emb = KeyAwarePositionalEncoding.key_to_embedding(key or self.train_key).to(
-                self.device
-            )
-            logits = model(tensor, key_embedding=key_emb)
+            if key is None or (isinstance(key, str) and not key.strip()):
+                raise ValueError(
+                    "Variant D requires an actual encryption key; no fallback "
+                    "to the training key or to keyless inference is allowed."
+                )
+            conditioning = derive_key_conditioning(
+                key,
+                scheme=self.scheme,
+                expected_fingerprint=expected_fingerprint,
+            ).to(self.device)
+            logits = model(tensor, key_embedding=conditioning)
         else:
             logits = model(tensor)
         probs = torch.softmax(logits.float(), dim=-1)[0]
@@ -287,8 +302,9 @@ class ClassifierService:
         key: Optional[str],
         variant: Optional[str] = None,
         encrypt_first: bool = True,
+        expected_key_fingerprint: Optional[str] = None,
     ) -> Dict:
-        if encrypt_first and key is None:
+        if encrypt_first and (key is None or not str(key).strip()):
             raise ValueError("A key is needed to encrypt the image on the server.")
         variant = variant or self.preferred_variant
         if variant not in self.models or not VARIANT_INFO[variant]["encrypted"]:
@@ -296,8 +312,18 @@ class ClassifierService:
             if not candidates:
                 raise KeyError("No encrypted-image model is loaded.")
             variant = candidates[0]
+        if variant == "D" and (key is None or not str(key).strip()):
+            raise ValueError(
+                "Variant D requires an actual encryption key; no fallback to the "
+                "training key or to keyless inference is allowed."
+            )
         enc = self.encrypt_image(img_np, key) if encrypt_first else img_np
-        return self._classify(variant, self.to_tensor(enc, encrypted=True), key)
+        return self._classify(
+            variant,
+            self.to_tensor(enc, encrypted=True),
+            key,
+            expected_fingerprint=expected_key_fingerprint,
+        )
 
     def compare(self, img_np: np.ndarray, key: str) -> Dict:
         out: Dict = {"plaintext": None, "encrypted": {}}

@@ -1,0 +1,28 @@
+# P5: explicit CIFAR-10 at 96x96, the primary benchmark.
+#
+# Geometry recorded by the trained 96 px runs (source: their run_metadata.json,
+# read on 2026-12-13):
+#   experiments/standard_vit_cifar10_full_20261024          525,994 params
+#   experiments/standard_vit_cifar10_improvement_20261024   525,994 params
+#   experiments/review_baseline_20261022_211230             525,994 params
+# The input specification is `cifar10_96` (src/cryptovit/datasets/specs.py):
+# 32 px native, 96 px model input, patch 16, 36 patches + 1 class token = 37.
+#
+# Use alone:  load_config(extra_files=["cifar10_96.yaml"])
+# Use on base: load_config(overrides=["config=cifar10_96"])
+
+dataset:
+  name: cifar10
+  image_size: 96
+  num_classes: 10
+  train_split: 0.9
+
+model:
+  name: vit_tiny
+  image_size: 96
+  patch_size: 16
+  in_channels: 3
+  embed_dim: 96
+  depth: 4
+  num_heads: 3
+  num_classes: 10

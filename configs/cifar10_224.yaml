@@ -1,0 +1,25 @@
+# P5: explicit CIFAR-10 at 224x224.
+#
+# This is a proposed configuration, not a completed experiment. No CIFAR-10
+# 224 px checkpoint exists in this clone on 2026-12-13, so no result may be
+# attributed to it. It states the geometry that `configs/base.yaml` implies.
+# The input specification is `cifar10_224` (src/cryptovit/datasets/specs.py):
+# 32 px native, 224 px model input, patch 16, 196 patches + 1 class token = 197.
+#
+# Use on base: load_config(overrides=["config=cifar10_224"])
+
+dataset:
+  name: cifar10
+  image_size: 224
+  num_classes: 10
+  train_split: 0.9
+
+model:
+  name: vit_small
+  image_size: 224
+  patch_size: 16
+  in_channels: 3
+  embed_dim: 192
+  depth: 6
+  num_heads: 3
+  num_classes: 10

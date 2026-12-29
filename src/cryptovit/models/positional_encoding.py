@@ -8,6 +8,12 @@ from typing import Optional
 import torch
 import torch.nn as nn
 
+from cryptovit.models.key_conditioning import (
+    DEFAULT_EMBED_DIM,
+    DEFAULT_SCHEME,
+    derive_key_embedding,
+)
+
 logger = logging.getLogger(__name__)
 
 
@@ -91,9 +97,36 @@ class KeyAwarePositionalEncoding(nn.Module):
         return self.drop(x + self.pos_embed + offset)
 
     @staticmethod
-    def key_to_embedding(key: str | bytes, embed_dim: int = 256) -> torch.Tensor:
+    def key_to_embedding(
+        key: str | bytes,
+        embed_dim: int = DEFAULT_EMBED_DIM,
+        scheme: str = DEFAULT_SCHEME,
+    ) -> torch.Tensor:
+        """Canonical key-conditioning embedding (P6-B).
+
+        Delegates to `cryptovit.models.key_conditioning.derive_key_embedding`,
+        so training, evaluation and inference share one derivation. Empty,
+        whitespace-only and non-str/bytes keys are rejected.
+        """
+        return derive_key_embedding(key, scheme=scheme, embed_dim=embed_dim)
+
+    @staticmethod
+    def legacy_key_to_embedding(key: str | bytes, embed_dim: int = 256) -> torch.Tensor:
+        """Previous P6 embedding, kept only for the legacy optional interface.
+
+        It repeats one SHA-256 digest; it is not the canonical derivation and
+        must not be used for new research runs.
+        """
         if isinstance(key, str):
+            if not key.strip():
+                raise ValueError("key must not be empty or whitespace-only")
             key = key.encode("utf-8")
+        elif isinstance(key, (bytes, bytearray)):
+            key = bytes(key)
+            if not key.strip():
+                raise ValueError("key must not be empty or whitespace-only")
+        else:
+            raise TypeError(f"key must be str or bytes; got {type(key).__name__}")
         digest = hashlib.sha256(key).digest()
         n_repeats = math.ceil(embed_dim / 32)
         extended = (digest * n_repeats)[:embed_dim]

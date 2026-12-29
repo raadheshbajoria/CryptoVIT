@@ -19,6 +19,8 @@ dataset:
 
 model:
   num_classes: 56
+  # P5: the medical runs load 224 px input (28 px native, 32 -> 224 via Resize).
+  image_size: 224
 
 training:
   epochs: 30

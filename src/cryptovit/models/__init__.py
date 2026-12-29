@@ -5,7 +5,23 @@ from typing import TYPE_CHECKING
 
 from omegaconf import DictConfig
 
-from cryptovit.models.cryptovit import CryptoViT, build_cryptovit
+from cryptovit.models.cryptovit import (
+    KEY_CONTRACTS,
+    CryptoViT,
+    build_cryptovit,
+    resolve_patch_embedding_cls,
+)
+from cryptovit.models.key_conditioning import (
+    KEY_REPRESENTATION_VERSION,
+    KeyConditioning,
+    KeyConditioningError,
+    derive_key_conditioning,
+    derive_key_embedding,
+    key_schedule_root,
+    merge_conditionings,
+    validate_conditioning,
+    verify_key_conditioning,
+)
 from cryptovit.models.patch_embedding import CryptoPatchEmbedding, StandardPatchEmbedding
 from cryptovit.models.positional_encoding import (
     KeyAwarePositionalEncoding,
@@ -52,11 +68,12 @@ def build_model(cfg: DictConfig) -> "nn.Module":
         logger.info("Built model '%s' with %.2fM parameters.", name, model.num_parameters() / 1e6)
         return model
 
-    if name == "cryptovit":
+    if name in ("cryptovit", "cryptovit_research"):
         return build_cryptovit(cfg)
 
     raise ValueError(
-        f"Unknown model name '{name}'. Choose from {list(_VIT_PRESETS)} or 'cryptovit'."
+        f"Unknown model name '{name}'. Choose from {list(_VIT_PRESETS)} or "
+        "'cryptovit' (legacy optional) / 'cryptovit_research' (strict required)."
     )
 
 
@@ -65,6 +82,17 @@ __all__ = [
     "VisionTransformer",
     "CryptoViT",
     "build_cryptovit",
+    "resolve_patch_embedding_cls",
+    "KEY_CONTRACTS",
+    "KEY_REPRESENTATION_VERSION",
+    "KeyConditioning",
+    "KeyConditioningError",
+    "derive_key_conditioning",
+    "derive_key_embedding",
+    "key_schedule_root",
+    "merge_conditionings",
+    "validate_conditioning",
+    "verify_key_conditioning",
     "CryptoPatchEmbedding",
     "StandardPatchEmbedding",
     "KeyAwarePositionalEncoding",

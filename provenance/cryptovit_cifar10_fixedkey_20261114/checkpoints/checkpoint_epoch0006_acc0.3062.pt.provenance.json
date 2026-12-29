@@ -1,0 +1,85 @@
+{
+  "checkpoint": {
+    "bytes": 36600244,
+    "path": "..\\CryptoVIT\\experiments\\cryptovit_cifar10_fixedkey_20261114\\checkpoints\\checkpoint_epoch0006_acc0.3062.pt",
+    "recorded_sha256": "0f7e8b7ff8e5ab0759d170dd18a627c42f0676dae23cefc9c4d0dd8e89bfc7bd",
+    "sha256": "0f7e8b7ff8e5ab0759d170dd18a627c42f0676dae23cefc9c4d0dd8e89bfc7bd"
+  },
+  "cipher": {
+    "held_out_test_sets": [],
+    "key_fingerprints": [
+      "6b52c6404c3be9c1"
+    ],
+    "key_policy": "fixed_key",
+    "scheme": "v1",
+    "scheme_evidence": "derived: recorded pipeline equals the v1 stages",
+    "system": "hyperchaotic_4d"
+  },
+  "data": {
+    "dataset": "cifar10-encrypted",
+    "limit_per_split": null,
+    "manifest_sha256": "083d6bd5696fa0284684119455db4f9935cb59009e082b5d6466b6a0c648ae94",
+    "samples_per_split": {
+      "test": 10000,
+      "train": 45000,
+      "val": 5000
+    },
+    "split_indices_sha256": {
+      "test": "9e1c19b3fdc185411bd1a987deb6a9fda2531116aac060a84c4d878854d1c099",
+      "train": "d6eeda8fbb9366f78c4ff9daa91ef7c0afcdfff6c19f51a594f0e6dbe023faec",
+      "val": "5d6bff19de88d92c159600407ade4152c79aab6f1ccf447a011b9c759df3002b"
+    },
+    "split_source": "saved:experiments/standard_vit_cifar10_improvement_20261024/split_indices.npz"
+  },
+  "generated": {
+    "by": "cryptovit.evaluation.provenance",
+    "utc": "2026-12-13T09:23:24+00:00"
+  },
+  "metrics": {
+    "test_accuracy": 0.3279,
+    "test_balanced_accuracy": null
+  },
+  "model": {
+    "architecture": {
+      "attn_dropout": 0.0,
+      "depth": 4,
+      "drop_path_rate": 0.1,
+      "dropout": 0.1,
+      "embed_dim": 96,
+      "family": "cryptovit_legacy",
+      "hidden_dim": 64,
+      "image_size": 96,
+      "in_channels": 3,
+      "key_contract": "optional",
+      "key_embed_dim": 256,
+      "mlp_ratio": 4.0,
+      "num_classes": 10,
+      "num_heads": 3,
+      "patch_size": 16,
+      "pool": "cls"
+    },
+    "family": "cryptovit_legacy",
+    "image_size": 96,
+    "input_spec": "cifar10_96",
+    "name": "cryptovit",
+    "num_classes": 10,
+    "params": 3042634,
+    "patch_size": 16,
+    "tokens": 37
+  },
+  "run": {
+    "best_epoch": 6,
+    "checkpoint_role": "best",
+    "created_utc": "2026-11-14T11:24:56.073595+00:00",
+    "epochs_completed": 21,
+    "experiment": "cryptovit_cifar10_fixedkey_20261114",
+    "git_commit": null,
+    "protocol": "fixed_key",
+    "seed": 42,
+    "smoke": false
+  },
+  "schema_version": 1,
+  "warnings": [
+    "config.encryption.enabled is false but the dataset name says encrypted; the run-level encryption block is used"
+  ]
+}
