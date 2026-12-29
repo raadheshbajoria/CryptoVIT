@@ -171,9 +171,26 @@ stopped; finished variants are skipped. In the dashboard, upload a 28x28 test im
 
 ### API
 
-`GET /health`, `POST /encrypt`, `POST /decrypt`, `POST /predict`, `POST /predict_plaintext`,
-`POST /predict_ciphertext` (an image the client already encrypted; no key sent),
-`POST /compare`, `GET /results`, `GET /metrics`, `GET /model_info`. Interactive docs at `/docs`.
+`GET /health`, `GET /model_info`, `GET /schemes`, `GET /experiments`,
+`GET /experiments/{name}`, `GET /results`, `GET /metrics`,
+`POST /encrypt`, `POST /decrypt`, `POST /predict_plaintext`,
+`POST /predict_ciphertext`, `POST /predict` (compatibility alias,
+`encrypt_first` defaults to `false`) and `POST /compare`.
+
+- `POST /encrypt` returns JSON by default (`image_png_base64`, `metrics`,
+  `image_shape`, `key_hash`, `scheme`); `?raw=true` returns `image/png`.
+- `CRYPTOVIT_PRIVACY_MODE` selects `ciphertext_only` (default) or
+  `server_encrypts`. In `ciphertext_only`, `/predict` refuses
+  `encrypt_first=true`; key-conditioned variant `D` still needs the request key
+  for conditioning.
+- The API never substitutes a key, model variant or encryption scheme. Keys
+  and full key hashes are never logged or returned; responses carry at most the
+  16-hex key fingerprint.
+- Ciphertext is never resized; wrong sizes, blank keys and unknown schemes
+  return `400`, missing model variants return `503`.
+
+Full route, schema, privacy-mode and limitation documentation: [docs/API.md](docs/API.md).
+Interactive docs at `/docs`.
 
 ## Configuration
 
@@ -183,7 +200,8 @@ stopped; finished variants are skipped. In the dashboard, upload a 28x28 test im
 - `training.class_weights` (`none` / `balanced`) and `training.select_metric` (`accuracy` /
   `balanced_accuracy`) are set for DermaMNIST in `configs/dermamnist.yaml`.
 - The API reads `CRYPTOVIT_CONFIG` (comma separated, e.g. `dermamnist,block2`), `CRYPTOVIT_EXPERIMENTS`,
-  `CRYPTOVIT_DEVICE` and `CRYPTOVIT_VARIANT`; `scripts/start_demo.py` sets them.
+  `CRYPTOVIT_DEVICE`, `CRYPTOVIT_VARIANT` and `CRYPTOVIT_PRIVACY_MODE`; `scripts/start_demo.py` sets some
+  of them. See [docs/API.md](docs/API.md).
 
 Two optional Windows helpers protect a laptop during long runs: `scripts/thermal_guard.py` pauses a job
 above a temperature limit and can pace it to a duty cycle, and `scripts/emergency_pause.py` freezes it

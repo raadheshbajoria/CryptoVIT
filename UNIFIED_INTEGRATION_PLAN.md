@@ -761,3 +761,41 @@ conditioning; `scripts/evaluate_ciphertext_diagnostic.py` still uses the legacy
 raw-tensor contract.
 
 P6-B recovery stops here. Publication and P7 wait for explicit owner approval.
+
+---
+
+## 10. P7 completion record (added 2026-12-29)
+
+Status: **P7 COMPLETE — review gate reached; P8 not started.**
+Worktree `CryptoVIT-unified`, branch `feature/cryptovit-unified`. No training, no
+checkpoint regeneration, no dataset generation, no dashboard work and no cipher
+change.
+
+Delivered:
+
+- `src/cryptovit/inference/pipeline.py`: `privacy_mode` (`ciphertext_only`
+  default, `server_encrypts` explicit), strict variant resolution with no silent
+  substitution, facade encryption, explicit key-binding metadata for correct /
+  wrong / unseen / unverified conditions, `ciphertext_authenticated: false`,
+  optional sidecar provenance check, and the shared prediction schema.
+- `api/main.py`: unified routes `/health`, `/model_info`, `/schemes`,
+  `/experiments`, `/experiments/{name}`, `/encrypt` (JSON superset plus
+  `raw=true` PNG), `/decrypt`, `/predict_plaintext`, `/predict_ciphertext`,
+  `/predict` (alias, `encrypt_first` default false), `/compare`, `/results`,
+  `/metrics`. Input validation, 4xx client errors, generic 500 errors, no raw
+  key or full key hash in responses or logs.
+- Tests: updated `test_api.py`, `test_api_medical.py` and the API path of
+  `test_encryption_scheme_block.py` to the new contract with no test deleted;
+  added `test_api_privacy_modes.py`, `test_api_schemas.py`, `test_secret_leak.py`
+  and `test_api_workflow.py` (real demo fixture plus saved state dict, no
+  training).
+- Docs: `docs/API.md`, README API section, `P7_IMPLEMENTATION_REPORT.md`,
+  `P7_VALIDATION_RESULTS.md`.
+
+Validation: full suite 704 tests, 0 failures, 0 errors, 0 skipped (isolation
+environment with declared dependencies and `medmnist` installed in the worktree
+`.venv`); P2-P6 regression set 471 tests, 0 failures; live uvicorn QA 52 checks
+per privacy mode, 0 failed. QA was performed with an independent HTTP-only
+harness because this environment exposes no coding/QA subagent tool.
+
+P7 stops at the review gate. P8 is not started.
