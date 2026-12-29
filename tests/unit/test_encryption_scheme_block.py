@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import io
 
 import numpy as np
@@ -117,8 +118,11 @@ def test_api_encrypts_and_decrypts_with_the_block_scheme(tmp_path, monkeypatch):
             "/encrypt", files={"file": ("a.png", png(original), "image/png")}, data={"key": "k"}
         )
         assert enc.status_code == 200
+        payload = enc.json()
+        assert payload["scheme"] == "block2"
+        enc_bytes = base64.b64decode(payload["image_png_base64"])
         dec = client.post(
-            "/decrypt", files={"file": ("e.png", enc.content, "image/png")}, data={"key": "k"}
+            "/decrypt", files={"file": ("e.png", enc_bytes, "image/png")}, data={"key": "k"}
         )
         restored = np.array(Image.open(io.BytesIO(dec.content)).convert("RGB"))
         assert np.array_equal(restored, original)

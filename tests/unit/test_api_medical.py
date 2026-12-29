@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import io
 import json
 
@@ -66,13 +67,18 @@ def test_larger_uploads_are_reduced_to_the_native_size(medical_client):
     client, _ = medical_client
     resp = client.post("/encrypt", files=_files(_png(size=200)), data={"key": "k"})
     assert resp.status_code == 200
-    assert Image.open(io.BytesIO(resp.content)).size == (28, 28)
+    payload = resp.json()
+    assert payload["image_shape"] == [28, 28, 3]
+    enc = base64.b64decode(payload["image_png_base64"])
+    assert Image.open(io.BytesIO(enc)).size == (28, 28)
 
 
 def test_decrypt_right_key_restores_and_wrong_key_does_not(medical_client):
     client, _ = medical_client
     original = _png(seed=3)
-    enc = client.post("/encrypt", files=_files(original), data={"key": "right"}).content
+    enc_resp = client.post("/encrypt", files=_files(original), data={"key": "right"})
+    assert enc_resp.status_code == 200
+    enc = base64.b64decode(enc_resp.json()["image_png_base64"])
 
     ok = client.post("/decrypt", files=_files(enc), data={"key": "right"}).content
     bad = client.post("/decrypt", files=_files(enc), data={"key": "wrong"})
