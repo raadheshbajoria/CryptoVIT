@@ -79,6 +79,7 @@ def _spec(size: int, name: str = "tmp", **kwargs) -> InputSpec:
 # token derivation
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.parametrize("size, expected", [(32, 5), (96, 37), (224, 197)])
 def test_token_count_is_derived_from_geometry(size, expected):
     spec = _spec(size)
@@ -105,6 +106,7 @@ def test_as_dict_carries_the_derived_token_count():
 # ---------------------------------------------------------------------------
 # registry
 # ---------------------------------------------------------------------------
+
 
 def test_registry_contains_the_four_p5_specs():
     assert set(input_spec_names()) == {
@@ -142,6 +144,7 @@ def test_ambiguous_geometry_requires_an_explicit_name():
 # mismatch rejection
 # ---------------------------------------------------------------------------
 
+
 def test_mismatched_geometry_raises_and_never_resizes():
     with pytest.raises(GeometryMismatchError, match="Do not resize silently"):
         get_input_spec("cifar10_96").assert_matches(224, 16)
@@ -174,6 +177,7 @@ def test_invalid_spec_is_rejected(kwargs, match):
 # every recorded trained run has a valid spec
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.parametrize("run, size, patch, params", TRAINED_RUNS)
 def test_every_trained_run_geometry_has_a_registered_spec(run, size, patch, params):
     candidates = specs_for_geometry(size, patch)
@@ -186,7 +190,7 @@ def test_every_trained_run_geometry_has_a_registered_spec(run, size, patch, para
 
 def test_96px_runs_are_the_primary_cifar10_spec():
     spec = get_input_spec("cifar10_96")
-    for run, size, patch, _ in TRAINED_RUNS:
+    for _run, size, patch, _ in TRAINED_RUNS:
         spec.assert_matches(size, patch)
     assert spec.model_size == 96 and spec.native_size == 32
 
@@ -194,6 +198,7 @@ def test_96px_runs_are_the_primary_cifar10_spec():
 # ---------------------------------------------------------------------------
 # configurations
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.parametrize("name", CONFIG_FILES)
 def test_config_geometry_is_consistent(name):
@@ -249,6 +254,7 @@ def test_block2_config_still_selects_the_block_scheme():
 # the spec supplies the loader arguments
 # ---------------------------------------------------------------------------
 
+
 def test_transform_args_feed_build_encrypted_transform():
     spec = get_input_spec("cifar10_96")
     transform = build_encrypted_transform(**spec.transform_args())
@@ -276,13 +282,14 @@ def test_spec_from_config_describes_dermamnist_without_registering_it():
 # model geometry
 # ---------------------------------------------------------------------------
 
+
 def test_cifar10_96_model_matches_its_spec():
     cfg = load_config(extra_files=["cifar10_96.yaml"])
     model = build_model(cfg).eval()
     spec = get_input_spec("cifar10_96")
     spec.assert_matches(cfg.model.image_size, cfg.model.patch_size)
 
-    assert model.patch_embed.num_patches == spec.patch_grid ** 2 == 36
+    assert model.patch_embed.num_patches == spec.patch_grid**2 == 36
     assert model.pos_embed.shape[1] == spec.tokens == 37
     params = sum(p.numel() for p in model.parameters() if p.requires_grad)
     assert params == 525_994

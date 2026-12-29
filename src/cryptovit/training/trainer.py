@@ -431,9 +431,7 @@ class Trainer:
                 "sha256": checkpoint_sha256(checkpoint),
                 "bytes": checkpoint.stat().st_size,
             }
-            write_provenance(
-                record, checkpoint.parent / (checkpoint.name + ".provenance.json")
-            )
+            write_provenance(record, checkpoint.parent / (checkpoint.name + ".provenance.json"))
         else:
             write_run_provenance(record, self.experiment_dir)
 

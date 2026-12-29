@@ -48,9 +48,7 @@ class InputSpec:
         if image.dtype != np.uint8:
             raise UnsupportedInputError(f"{name} must be uint8; got {image.dtype}.")
         if image.ndim not in self.allowed_ndim:
-            raise UnsupportedInputError(
-                f"{name} must be HxW or HxWx3; got shape {image.shape}."
-            )
+            raise UnsupportedInputError(f"{name} must be HxW or HxWx3; got shape {image.shape}.")
         if image.ndim == 3 and image.shape[2] != self.channels:
             raise UnsupportedInputError(
                 f"{name} must have exactly {self.channels} channels; got {image.shape[2]}."
@@ -64,7 +62,10 @@ class InputSpec:
                 raise UnsupportedInputError(
                     f"{name} is {height}x{width}; scheme needs both sides divisible by {block}."
                 )
-        if self.exact_shape is not None and tuple(int(dim) for dim in image.shape) != self.exact_shape:
+        if (
+            self.exact_shape is not None
+            and tuple(int(dim) for dim in image.shape) != self.exact_shape
+        ):
             raise UnsupportedInputError(
                 f"{name} must have shape {self.exact_shape}; got {image.shape}. "
                 "This scheme never resizes the input."
@@ -159,9 +160,7 @@ def get_scheme(name: str) -> CipherSpec:
                 break
     if spec is None:
         known = ", ".join(scheme_ids()) or "(none)"
-        raise UnknownSchemeError(
-            f"unknown encryption scheme {name!r}; known schemes: {known}"
-        )
+        raise UnknownSchemeError(f"unknown encryption scheme {name!r}; known schemes: {known}")
     if not spec.available:
         raise SchemeUnavailableError(
             f"scheme {name!r} is registered but not available: {spec.unavailable_reason}"

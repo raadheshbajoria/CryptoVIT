@@ -22,6 +22,7 @@ import math
 import platform
 import sys
 import time
+
 import numpy as np
 
 from cryptovit.crypto.chaos_v3 import generator as hc
@@ -85,7 +86,9 @@ def _lorenz3_spectrum(steps: int = 20_000, h: float = 0.005) -> np.ndarray:
     sigma, rho, beta = 10.0, 28.0, 8.0 / 3.0
 
     def deriv(s: np.ndarray) -> np.ndarray:
-        return np.array([sigma * (s[1] - s[0]), s[0] * (rho - s[2]) - s[1], s[0] * s[1] - beta * s[2]])
+        return np.array(
+            [sigma * (s[1] - s[0]), s[0] * (rho - s[2]) - s[1], s[0] * s[1] - beta * s[2]]
+        )
 
     def jac(s: np.ndarray) -> np.ndarray:
         return np.array([[-sigma, sigma, 0.0], [rho - s[2], -1.0, -s[0]], [s[1], s[0], -beta]])
@@ -95,7 +98,9 @@ def _lorenz3_spectrum(steps: int = 20_000, h: float = 0.005) -> np.ndarray:
         k2, l2 = deriv(s + 0.5 * h * k1), jac(s + 0.5 * h * k1) @ (q + 0.5 * h * l1)
         k3, l3 = deriv(s + 0.5 * h * k2), jac(s + 0.5 * h * k2) @ (q + 0.5 * h * l2)
         k4, l4 = deriv(s + h * k3), jac(s + h * k3) @ (q + 0.5 * h * l3)
-        return s + (h / 6.0) * (k1 + 2 * k2 + 2 * k3 + k4), q + (h / 6.0) * (l1 + 2 * l2 + 2 * l3 + l4)
+        return s + (h / 6.0) * (k1 + 2 * k2 + 2 * k3 + k4), q + (h / 6.0) * (
+            l1 + 2 * l2 + 2 * l3 + l4
+        )
 
     s = np.array([1.0, 1.0, 1.0])
     q = np.eye(3)
@@ -181,7 +186,9 @@ def gate_h3(keys: list[str]) -> dict:
     at_h, at_half = [], []
     for key in keys:
         ic = hc.map_ic(root_key_for(key), "perm", 0)
-        at_h.append(float(hc.lyapunov_spectrum(ic, steps=100_000, h=hc.H, transient=hc.TRANSIENT)[0]))
+        at_h.append(
+            float(hc.lyapunov_spectrum(ic, steps=100_000, h=hc.H, transient=hc.TRANSIENT)[0])
+        )
         at_half.append(
             float(hc.lyapunov_spectrum(ic, steps=200_000, h=hc.H / 2.0, transient=hc.TRANSIENT)[0])
         )
@@ -495,13 +502,20 @@ def gate_h2f() -> dict:
     return _report(
         "H2f",
         rel < H2_REL_TOL,
-        {"spectrum": [float(v) for v in lam], "sum": float(lam.sum()), "rel_error": rel, "rel_tol": H2_REL_TOL},
+        {
+            "spectrum": [float(v) for v in lam],
+            "sum": float(lam.sum()),
+            "rel_error": rel,
+            "rel_tol": H2_REL_TOL,
+        },
     )
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Verify the CryptoViT Phase 3 chaotic generator.")
-    parser.add_argument("--full", action="store_true", help="run the slow gates H1-H6 (about 3-5 minutes)")
+    parser.add_argument(
+        "--full", action="store_true", help="run the slow gates H1-H6 (about 3-5 minutes)"
+    )
     parser.add_argument("--json", type=str, default=None, help="write the JSON report to this path")
     parser.add_argument(
         "--only",

@@ -16,10 +16,8 @@ import numpy as np
 
 from cryptovit.crypto.base import CipherSpec, InputSpec, register_pattern, register_scheme
 from cryptovit.encryption.block_scheme import parse_block_scheme
-from cryptovit.encryption.encrypt import (
-    decrypt as _core_decrypt,
-    encrypt as _core_encrypt,
-)
+from cryptovit.encryption.encrypt import decrypt as _core_decrypt
+from cryptovit.encryption.encrypt import encrypt as _core_encrypt
 
 FACADE_VERSION = "p3"
 
@@ -29,7 +27,9 @@ class CipherAdapter:
 
     scheme: str = ""
 
-    def encrypt(self, image: np.ndarray, key: str | bytes, transient_steps: int) -> tuple[np.ndarray, dict]:
+    def encrypt(
+        self, image: np.ndarray, key: str | bytes, transient_steps: int
+    ) -> tuple[np.ndarray, dict]:
         raise NotImplementedError
 
     def decrypt(self, cipher: np.ndarray, key: str | bytes, transient_steps: int) -> np.ndarray:
@@ -64,10 +64,14 @@ class CoreSchemeAdapter(CipherAdapter):
     def __init__(self, scheme: str) -> None:
         self.scheme = scheme
 
-    def encrypt(self, image: np.ndarray, key: str | bytes, transient_steps: int = 1000) -> tuple[np.ndarray, dict]:
+    def encrypt(
+        self, image: np.ndarray, key: str | bytes, transient_steps: int = 1000
+    ) -> tuple[np.ndarray, dict]:
         return _core_encrypt(image, key, transient_steps=transient_steps, scheme=self.scheme)
 
-    def decrypt(self, cipher: np.ndarray, key: str | bytes, transient_steps: int = 1000) -> np.ndarray:
+    def decrypt(
+        self, cipher: np.ndarray, key: str | bytes, transient_steps: int = 1000
+    ) -> np.ndarray:
         return _core_decrypt(
             cipher, key, meta=None, transient_steps=transient_steps, scheme=self.scheme
         )
@@ -83,10 +87,14 @@ class BlockSchemeAdapter(CipherAdapter):
         self.scheme = scheme
         self.block_size = block
 
-    def encrypt(self, image: np.ndarray, key: str | bytes, transient_steps: int = 1000) -> tuple[np.ndarray, dict]:
+    def encrypt(
+        self, image: np.ndarray, key: str | bytes, transient_steps: int = 1000
+    ) -> tuple[np.ndarray, dict]:
         return _core_encrypt(image, key, transient_steps=transient_steps, scheme=self.scheme)
 
-    def decrypt(self, cipher: np.ndarray, key: str | bytes, transient_steps: int = 1000) -> np.ndarray:
+    def decrypt(
+        self, cipher: np.ndarray, key: str | bytes, transient_steps: int = 1000
+    ) -> np.ndarray:
         return _core_decrypt(
             cipher, key, meta=None, transient_steps=transient_steps, scheme=self.scheme
         )

@@ -63,9 +63,7 @@ def key_fingerprint(key: bytes) -> str:
 def _key_bytes(key: Any) -> bytes:
     """Validate the key contract and return bytes. The key is not stored."""
     if key is None:
-        raise MissingKeyError(
-            "a key is required; the facade never falls back to an unkeyed path"
-        )
+        raise MissingKeyError("a key is required; the facade never falls back to an unkeyed path")
     if isinstance(key, str):
         if not key.strip():
             raise MissingKeyError("key must not be empty or whitespace-only")
@@ -186,9 +184,7 @@ def encrypt_image(
     split, idx = _nonce_args(spec, split_id, index)
 
     if spec.requires_nonce:
-        cipher, core_meta = spec.adapter.encrypt(
-            image, key_raw, steps, split_id=split, index=idx
-        )
+        cipher, core_meta = spec.adapter.encrypt(image, key_raw, steps, split_id=split, index=idx)
     else:
         cipher, core_meta = spec.adapter.encrypt(image, key_raw, steps)
     if not isinstance(cipher, np.ndarray) or cipher.dtype != np.uint8:
@@ -246,9 +242,7 @@ def decrypt_image(
         array = cipher.array
         carried = cipher.scheme
         if scheme is not None and scheme != carried:
-            raise MetadataError(
-                f"scheme {scheme!r} contradicts the ciphertext scheme {carried!r}"
-            )
+            raise MetadataError(f"scheme {scheme!r} contradicts the ciphertext scheme {carried!r}")
         resolved_scheme = carried
         expected_shape = cipher.shape
         if transient_steps is None:
@@ -289,13 +283,10 @@ def decrypt_image(
             )
         restored = spec.adapter.decrypt(array, key_raw, steps)
     if not isinstance(restored, np.ndarray):
-        raise MetadataError(
-            f"scheme {resolved_scheme!r} returned {type(restored).__name__}"
-        )
+        raise MetadataError(f"scheme {resolved_scheme!r} returned {type(restored).__name__}")
     if tuple(int(dim) for dim in restored.shape) != tuple(expected_shape):
         raise MetadataError(
-            f"scheme {resolved_scheme!r} restored shape {restored.shape}, "
-            f"expected {expected_shape}"
+            f"scheme {resolved_scheme!r} restored shape {restored.shape}, expected {expected_shape}"
         )
     return restored
 

@@ -3,9 +3,9 @@
 
 from __future__ import annotations
 
-import hashlib
 import argparse
 import datetime
+import hashlib
 import json
 import logging
 import platform
@@ -33,7 +33,9 @@ from scripts.train_review_baseline import (
     plot_training_history,
 )
 
-BASELINE_CHECKPOINT = "experiments/standard_vit_cifar10_full_20261024/checkpoints/checkpoint_epoch0029_acc0.6274.pt"
+BASELINE_CHECKPOINT = (
+    "experiments/standard_vit_cifar10_full_20261024/checkpoints/checkpoint_epoch0029_acc0.6274.pt"
+)
 logger = logging.getLogger("cryptovit.controlled_improvement")
 
 
@@ -43,12 +45,19 @@ def sha256_array(values: np.ndarray) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", default=None, help="New experiment directory (relative to repository root or absolute)")
+    parser.add_argument(
+        "--output-dir",
+        default=None,
+        help="New experiment directory (relative to repository root or absolute)",
+    )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--epochs", type=int, default=60)
     parser.add_argument("--patience", type=int, default=20)
     args = parser.parse_args()
-    default_name = "experiments/standard_vit_cifar10_improvement_" + datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    default_name = (
+        "experiments/standard_vit_cifar10_improvement_"
+        + datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    )
     exp_dir = Path(args.output_dir or default_name)
     if not exp_dir.is_absolute():
         exp_dir = PROJECT_ROOT / exp_dir
@@ -85,10 +94,25 @@ def main() -> None:
         cfg, train_size=45_000, val_size=5_000, seed=cfg.project.seed
     )
     np.savez_compressed(exp_dir / "split_indices.npz", train=train_idx, validation=val_idx)
-    logger.info("Split sizes train=%d validation=%d test=%d", len(train_idx), len(val_idx), len(test_loader.dataset))
-    logger.info("Split index SHA256 train=%s validation=%s", sha256_array(train_idx), sha256_array(val_idx))
-    logger.info("Device=%s; GPU=%s", device, torch.cuda.get_device_name(0) if device.type == "cuda" else "CPU")
-    logger.info("Configuration saved before training; max epochs=%d patience=%d", cfg.training.epochs, cfg.training.early_stopping_patience)
+    logger.info(
+        "Split sizes train=%d validation=%d test=%d",
+        len(train_idx),
+        len(val_idx),
+        len(test_loader.dataset),
+    )
+    logger.info(
+        "Split index SHA256 train=%s validation=%s", sha256_array(train_idx), sha256_array(val_idx)
+    )
+    logger.info(
+        "Device=%s; GPU=%s",
+        device,
+        torch.cuda.get_device_name(0) if device.type == "cuda" else "CPU",
+    )
+    logger.info(
+        "Configuration saved before training; max epochs=%d patience=%d",
+        cfg.training.epochs,
+        cfg.training.early_stopping_patience,
+    )
 
     model = build_model(cfg)
     param_count = sum(p.numel() for p in model.parameters() if p.requires_grad)
@@ -111,21 +135,39 @@ def main() -> None:
     # One and only one pass over the official test set after candidate selection.
     use_amp = cfg.training.mixed_precision and device.type == "cuda"
     metrics = evaluate_model(
-        model, test_loader, device, use_amp=use_amp,
-        class_names=["airplane", "automobile", "bird", "cat", "deer", "dog", "frog", "horse", "ship", "truck"],
+        model,
+        test_loader,
+        device,
+        use_amp=use_amp,
+        class_names=[
+            "airplane",
+            "automobile",
+            "bird",
+            "cat",
+            "deer",
+            "dog",
+            "frog",
+            "horse",
+            "ship",
+            "truck",
+        ],
         num_classes=10,
     )
-    metrics.update({
-        "train_time_seconds": train_seconds,
-        "train_samples": len(train_idx),
-        "val_samples": len(val_idx),
-        "model_name": cfg.model.name,
-        "dataset_name": cfg.dataset.name,
-        "best_checkpoint": best_path.relative_to(PROJECT_ROOT).as_posix(),
-        "best_epoch": best_epoch,
-        "selection": "highest validation accuracy; earliest epoch retained on ties; official test evaluated once after selection",
-    })
-    plot_confusion_matrix(metrics["confusion_matrix"], metrics["class_names"], exp_dir / "confusion_matrix.png")
+    metrics.update(
+        {
+            "train_time_seconds": train_seconds,
+            "train_samples": len(train_idx),
+            "val_samples": len(val_idx),
+            "model_name": cfg.model.name,
+            "dataset_name": cfg.dataset.name,
+            "best_checkpoint": best_path.relative_to(PROJECT_ROOT).as_posix(),
+            "best_epoch": best_epoch,
+            "selection": "highest validation accuracy; earliest epoch retained on ties; official test evaluated once after selection",
+        }
+    )
+    plot_confusion_matrix(
+        metrics["confusion_matrix"], metrics["class_names"], exp_dir / "confusion_matrix.png"
+    )
 
     sample = next(iter(val_loader))[0][:1].to(device)
     model.eval()
@@ -140,10 +182,16 @@ def main() -> None:
         if device.type == "cuda":
             torch.cuda.synchronize(device)
     metrics["single_image_model_latency_ms"] = (time.perf_counter() - t0) * 10
-    metrics["latency_protocol"] = "batch size 1, 20 warmups then 100 synchronized forward passes, preprocessing excluded"
+    metrics["latency_protocol"] = (
+        "batch size 1, 20 warmups then 100 synchronized forward passes, preprocessing excluded"
+    )
     (exp_dir / "test_metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
 
-    import numpy, torchvision, sklearn, PIL
+    import numpy
+    import PIL
+    import sklearn
+    import torchvision
+
     metadata = {
         "python_version": platform.python_version(),
         "torch_version": torch.__version__,
@@ -154,14 +202,24 @@ def main() -> None:
         "cuda_version": torch.version.cuda,
         "device": str(device),
         "gpu_name": torch.cuda.get_device_name(0) if device.type == "cuda" else None,
-        "gpu_total_memory_bytes": torch.cuda.get_device_properties(0).total_memory if device.type == "cuda" else None,
+        "gpu_total_memory_bytes": torch.cuda.get_device_properties(0).total_memory
+        if device.type == "cuda"
+        else None,
         "seed": args.seed,
         "baseline_checkpoint": BASELINE_CHECKPOINT,
-        "baseline_checkpoint_sha256": hashlib.sha256((PROJECT_ROOT / BASELINE_CHECKPOINT).read_bytes()).hexdigest(),
+        "baseline_checkpoint_sha256": hashlib.sha256(
+            (PROJECT_ROOT / BASELINE_CHECKPOINT).read_bytes()
+        ).hexdigest(),
         "train_index_sha256": sha256_array(train_idx),
         "validation_index_sha256": sha256_array(val_idx),
-        "official_test_sha256": hashlib.sha256((PROJECT_ROOT / "data/raw/cifar-10-batches-py/test_batch").read_bytes()).hexdigest(),
-        "split_sizes": {"train": len(train_idx), "validation": len(val_idx), "official_test": len(test_loader.dataset)},
+        "official_test_sha256": hashlib.sha256(
+            (PROJECT_ROOT / "data/raw/cifar-10-batches-py/test_batch").read_bytes()
+        ).hexdigest(),
+        "split_sizes": {
+            "train": len(train_idx),
+            "validation": len(val_idx),
+            "official_test": len(test_loader.dataset),
+        },
         "train_time_seconds": train_seconds,
         "epochs_completed": len(history["val_acc"]),
         "best_epoch": best_epoch,
@@ -172,8 +230,16 @@ def main() -> None:
         "test_metrics": metrics,
         "config": OmegaConf.to_container(cfg, resolve=True),
     }
-    (exp_dir / "run_metadata.json").write_text(json.dumps(metadata, indent=2, default=str), encoding="utf-8")
-    logger.info("Finished. Epochs=%d best_epoch=%d val_accuracy=%.4f test_accuracy=%.4f", len(history["val_acc"]), best_epoch, max(history["val_acc"]), metrics["accuracy"])
+    (exp_dir / "run_metadata.json").write_text(
+        json.dumps(metadata, indent=2, default=str), encoding="utf-8"
+    )
+    logger.info(
+        "Finished. Epochs=%d best_epoch=%d val_accuracy=%.4f test_accuracy=%.4f",
+        len(history["val_acc"]),
+        best_epoch,
+        max(history["val_acc"]),
+        metrics["accuracy"],
+    )
 
 
 if __name__ == "__main__":

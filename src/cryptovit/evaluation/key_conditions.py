@@ -71,8 +71,7 @@ def make_key_condition(
         )
     if not isinstance(key, (str, bytes, bytearray)) or isinstance(key, (type(None),)):
         raise TypeError(
-            "a key condition needs actual key material (str or bytes); "
-            f"got {type(key).__name__}"
+            f"a key condition needs actual key material (str or bytes); got {type(key).__name__}"
         )
     name = normalize_scheme(scheme)
     conditioning = derive_key_conditioning(key, scheme=name, embed_dim=embed_dim)
@@ -100,9 +99,7 @@ def verify_key_condition(
 ) -> KeyEvaluationCondition:
     """Validate a condition; with ``key``, re-derive and bind the identity."""
     if not isinstance(condition, KeyEvaluationCondition):
-        raise TypeError(
-            f"expected KeyEvaluationCondition; got {type(condition).__name__}"
-        )
+        raise TypeError(f"expected KeyEvaluationCondition; got {type(condition).__name__}")
     if condition.role not in ROLES:
         raise KeyConditioningError(f"unknown key condition role {condition.role!r}")
     if condition.role == "unseen" and condition.seen_in_training:
@@ -120,7 +117,9 @@ def verify_key_condition(
     verify_key_conditioning(
         condition.conditioning,
         key=key,
-        expected_fingerprint=None if condition.role != "correct" else condition.ciphertext_key_fingerprint,
+        expected_fingerprint=None
+        if condition.role != "correct"
+        else condition.ciphertext_key_fingerprint,
         scheme=condition.conditioning.scheme,
         embed_dim=condition.conditioning.embed_dim,
     )

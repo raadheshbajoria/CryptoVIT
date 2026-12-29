@@ -37,12 +37,14 @@ KAT_K0_HEX = "1a6f6b6188be777c2b27323c25a3edea058743009ed06bc66b9c67df39fbafb2"
 # Canonical root key (plan section 4.3, section 5.2 rule 6)
 # ---------------------------------------------------------------------------
 
+
 def test_derive_root_known_answer():
     """The S0 known-answer test survives the ownership transfer to S1."""
     assert ks.derive_root(KAT_KEY).hex() == KAT_K0_HEX
-    assert ks.derive_root(KAT_KEY) == hashlib.sha256(
-        b"CryptoViT/v3/root" + KAT_KEY.encode("utf-8")
-    ).digest()
+    assert (
+        ks.derive_root(KAT_KEY)
+        == hashlib.sha256(b"CryptoViT/v3/root" + KAT_KEY.encode("utf-8")).digest()
+    )
 
 
 def test_derive_root_is_deterministic_and_domain_separated():
@@ -92,6 +94,7 @@ def test_s0_harness_delegates_to_canonical_derivation():
 # Reused primitives stay single-sourced
 # ---------------------------------------------------------------------------
 
+
 def test_map_ic_and_sample_to_byte_delegate_to_s0():
     root = ks.derive_root("CV-P3-S1-delegate")
     for channel in ks.CHANNELS:
@@ -104,6 +107,7 @@ def test_map_ic_and_sample_to_byte_delegate_to_s0():
 # ---------------------------------------------------------------------------
 # Nonce (plan section 4.6, gate E2)
 # ---------------------------------------------------------------------------
+
 
 def test_nonce_is_deterministic_and_sized():
     root = ks.derive_root("CV-P3-S1-nonce")
@@ -167,6 +171,7 @@ def test_nonce_rejects_bad_root_key():
 # ---------------------------------------------------------------------------
 # uint32 packing and the unbounded word supply (plan sections 4.3, 4.6)
 # ---------------------------------------------------------------------------
+
 
 def test_pack_uint32_le_known_vector():
     raw = np.array([0x01, 0x02, 0x03, 0x04, 0xFF, 0x00, 0x00, 0x80], dtype=np.uint8)
@@ -238,6 +243,7 @@ def test_patch_word_source_is_unbounded_and_nonce_keyed():
 # Fisher-Yates (plan sections 4.3, 4.6)
 # ---------------------------------------------------------------------------
 
+
 def test_fisher_yates_returns_permutations():
     rng = np.random.default_rng(0)
     for n in (1, 2, 3, 36, 256):
@@ -305,6 +311,7 @@ def test_derive_patch_permutation_is_a_permutation_and_index_dependent():
 # E3 -- permutation uniformity
 # ---------------------------------------------------------------------------
 
+
 def test_e3_permutation_uniformity_n4():
     """E3: all 24 permutations of n=4 occur uniformly over 1e5 word triples."""
     codes = {perm: index for index, perm in enumerate(itertools.permutations(range(4)))}
@@ -327,7 +334,9 @@ def test_e3_permutation_uniformity_n36():
     draws = 20_000
     occupancy = np.zeros((36, 36), dtype=np.int64)
     for _ in range(draws):
-        q = ks.fisher_yates(36, (int(w) for w in rng.integers(0, 1 << 32, size=120, dtype=np.uint64)))
+        q = ks.fisher_yates(
+            36, (int(w) for w in rng.integers(0, 1 << 32, size=120, dtype=np.uint64))
+        )
         occupancy[np.arange(36), q] += 1
     expected = draws / 36
     statistic = float(np.sum((occupancy - expected) ** 2 / expected))
@@ -361,6 +370,7 @@ def test_e3_first_swap_uniformity_n36():
 # DNA table (plan section 4.4, gate E-D1)
 # ---------------------------------------------------------------------------
 
+
 def _reference_dna_path(values: np.ndarray, rule: np.ndarray, dnakey: np.ndarray) -> np.ndarray:
     """The plan's reference path: encode -> dna_xor -> decode, per position."""
     from cryptovit.crypto.chaos_v3 import dna as dna_ops
@@ -379,7 +389,9 @@ def test_dna_table_matches_reference_path():
     table = ks.build_dna_table(rule, dnakey)
     for _ in range(64):
         values = rng.integers(0, 256, 256).astype(np.uint8)
-        assert np.array_equal(table[values, np.arange(256)], _reference_dna_path(values, rule, dnakey))
+        assert np.array_equal(
+            table[values, np.arange(256)], _reference_dna_path(values, rule, dnakey)
+        )
 
 
 def test_dna_table_is_a_per_position_involution_and_bijection():
@@ -412,6 +424,7 @@ def test_dna_table_rejects_bad_inputs():
 # Cached key material (plan section 4.3: "once per key, cached")
 # ---------------------------------------------------------------------------
 
+
 def test_key_material_is_cached_and_identical_when_rebuilt():
     from cryptovit.crypto.chaos_v3 import transform as tf
 
@@ -419,7 +432,7 @@ def test_key_material_is_cached_and_identical_when_rebuilt():
     key = "CV-P3-S1-cache"
     first = tf.StreamKey.for_key(key)
     second = tf.StreamKey.for_key(key)
-    assert first.permutation is second.permutation          # cache hit, same object
+    assert first.permutation is second.permutation  # cache hit, same object
     fresh = tf.StreamKey.for_key(key, use_cache=False)
     assert fresh.permutation is not first.permutation
     for name in ("permutation", "rule", "dnakey", "ks_row", "ks_col", "tab"):
@@ -427,7 +440,6 @@ def test_key_material_is_cached_and_identical_when_rebuilt():
 
 
 def test_key_material_shapes_and_read_only_arrays():
-    from cryptovit.crypto.chaos_v3 import transform as tf
 
     material = ks.key_material(ks.derive_root("CV-P3-S1-shapes"))
     assert material["permutation"].shape == (3, 256)

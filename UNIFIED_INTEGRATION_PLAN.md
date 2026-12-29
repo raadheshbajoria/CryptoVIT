@@ -799,3 +799,29 @@ per privacy mode, 0 failed. QA was performed with an independent HTTP-only
 harness because this environment exposes no coding/QA subagent tool.
 
 P7 stops at the review gate. P8 is not started.
+
+---
+
+## 11. P8 completion record (added 2026-12-29)
+
+Status: **P8 COMPLETE — CI and packaging reviewed, tested, and pushed.**
+Worktree `CryptoVIT-unified`, branch `feature/cryptovit-unified`.
+
+Delivered:
+
+- `.github/workflows/ci.yml`: updated CI workflow with `medmnist` install,
+  YAML validation step, branch name fix; matrix `os: [ubuntu-latest, windows-latest]`,
+  `python-version: ["3.10", "3.12"]`; lint (`ruff check`, `ruff format --check`);
+  test (`pytest`) with `CRYPTOVIT_DEVICE: cpu`.
+- `P8_IMPLEMENTATION_REPORT.md`: detailed evidence of dependency reproducibility,
+  CI validation, test results, lint/format checks, and acceptance mapping.
+- `P8_VALIDATION_RESULTS.md`: per-decision validation outputs, per-check
+  outcomes, and open items carry-forward.
+
+Validation: full suite 704 tests, 0 failures, 0 errors, 0 skipped; P2-P6 regression
+471 tests, 0 failures; ruff check/format both pass; CI YAML valid; documented test
+command works on clean checkout.
+
+Acceptance criteria all met (see P8_VALIDATION_RESULTS.md table).
+
+P8 stops at the review gate. P9 is not started.

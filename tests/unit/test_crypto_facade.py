@@ -162,7 +162,10 @@ class TestMetadata:
         image = make_image(8, 8, 3)
         cipher = encrypt_image(image, "p2-key-i", scheme="v1", transient_steps=STEPS)
         rebuilt = CipherText(
-            array=cipher.array, scheme=cipher.scheme, shape=cipher.shape, metadata=dict(cipher.metadata)
+            array=cipher.array,
+            scheme=cipher.scheme,
+            shape=cipher.shape,
+            metadata=dict(cipher.metadata),
         )
         assert np.array_equal(decrypt_image(rebuilt, "p2-key-i"), image)
 
@@ -204,19 +207,27 @@ class TestValidation:
 
     def test_non_uint8_rejected(self):
         with pytest.raises(UnsupportedInputError):
-            encrypt_image(np.zeros((8, 8, 3), dtype=np.float32), "k", scheme="v1", transient_steps=STEPS)
+            encrypt_image(
+                np.zeros((8, 8, 3), dtype=np.float32), "k", scheme="v1", transient_steps=STEPS
+            )
 
     def test_four_dimensional_rejected(self):
         with pytest.raises(UnsupportedInputError):
-            encrypt_image(np.zeros((2, 8, 8, 3), dtype=np.uint8), "k", scheme="v1", transient_steps=STEPS)
+            encrypt_image(
+                np.zeros((2, 8, 8, 3), dtype=np.uint8), "k", scheme="v1", transient_steps=STEPS
+            )
 
     def test_two_channels_rejected(self):
         with pytest.raises(UnsupportedInputError):
-            encrypt_image(np.zeros((8, 8, 2), dtype=np.uint8), "k", scheme="v1", transient_steps=STEPS)
+            encrypt_image(
+                np.zeros((8, 8, 2), dtype=np.uint8), "k", scheme="v1", transient_steps=STEPS
+            )
 
     def test_empty_image_rejected(self):
         with pytest.raises(UnsupportedInputError):
-            encrypt_image(np.zeros((0, 8, 3), dtype=np.uint8), "k", scheme="v1", transient_steps=STEPS)
+            encrypt_image(
+                np.zeros((0, 8, 3), dtype=np.uint8), "k", scheme="v1", transient_steps=STEPS
+            )
 
     def test_non_array_rejected(self):
         with pytest.raises(UnsupportedInputError):

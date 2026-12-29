@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [master, ananjan]
+    branches: [feature/cryptovit-unified]
   pull_request:
 
 jobs:
@@ -19,11 +19,14 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-      - name: Install (CPU PyTorch)
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install -e ".[dev,api,dashboard]"
+          pip install medmnist
+      - name: Validate YAML
+        run: python -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))"
       - name: Lint
         run: |
           ruff check .

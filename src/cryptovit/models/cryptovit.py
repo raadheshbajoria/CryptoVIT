@@ -283,9 +283,7 @@ def resolve_patch_embedding_cls(value=None):
         )
     key = value.lower()
     if key not in _PATCH_EMBEDDING_ALIASES:
-        raise ValueError(
-            f"unknown patch embedding {value!r}; choose from crypto or standard."
-        )
+        raise ValueError(f"unknown patch embedding {value!r}; choose from crypto or standard.")
     if _PATCH_EMBEDDING_ALIASES[key] is None:
         from cryptovit.models.patch_embedding import StandardPatchEmbedding
 

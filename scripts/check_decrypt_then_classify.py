@@ -28,15 +28,23 @@ from PIL import Image
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from cryptovit.datasets.precomputed_encrypted import PrecomputedEncryptedCIFAR
 from cryptovit.crypto.streams import EncryptionStreams
+from cryptovit.datasets.precomputed_encrypted import PrecomputedEncryptedCIFAR
 from cryptovit.models import build_model
 from cryptovit.utils.config import get_device, load_config
 from cryptovit.utils.logging_setup import setup_logging
 
 CIFAR10_CLASSES = [
-    "airplane", "automobile", "bird", "cat", "deer",
-    "dog", "frog", "horse", "ship", "truck",
+    "airplane",
+    "automobile",
+    "bird",
+    "cat",
+    "deer",
+    "dog",
+    "frog",
+    "horse",
+    "ship",
+    "truck",
 ]
 MEAN = torch.tensor([0.4914, 0.4822, 0.4465]).view(3, 1, 1)
 STD = torch.tensor([0.2023, 0.1994, 0.2010]).view(3, 1, 1)
@@ -72,8 +80,15 @@ def main() -> None:
     meta_path = checkpoint.parents[1] / "run_metadata.json"
     with meta_path.open("r", encoding="utf-8") as handle:
         model_meta = json.load(handle)["config"]["model"]
-    for key in ("name", "image_size", "patch_size", "embed_dim", "depth",
-                "num_heads", "num_classes"):
+    for key in (
+        "name",
+        "image_size",
+        "patch_size",
+        "embed_dim",
+        "depth",
+        "num_heads",
+        "num_classes",
+    ):
         if key in model_meta:
             setattr(cfg.model, key, model_meta[key])
     cfg.dataset.image_size = int(cfg.model.image_size)
@@ -91,14 +106,16 @@ def main() -> None:
     from torchvision import datasets
 
     raw_test = datasets.CIFAR10(
-        root=str(PROJECT_ROOT / "data" / "raw"), train=False,
-        transform=None, download=False,
+        root=str(PROJECT_ROOT / "data" / "raw"),
+        train=False,
+        transform=None,
+        download=False,
     )
 
     sources = dataset.source_indices
     plain_batches, dec_batches, labels = [], [], []
     for start in range(0, n, args.batch_size):
-        chunk = indices[start:start + args.batch_size]
+        chunk = indices[start : start + args.batch_size]
         plain_list, dec_list, label_list = [], [], []
         for position in chunk:
             label = int(dataset.labels[position])

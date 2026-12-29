@@ -103,9 +103,7 @@ def _manifest_fingerprints(manifest: Dict) -> Dict[int, str]:
             continue
         fingerprint = entry.get("fingerprint")
         if not fingerprint:
-            raise ValueError(
-                f"Manifest key_id {entry.get('key_id')} has no recorded fingerprint"
-            )
+            raise ValueError(f"Manifest key_id {entry.get('key_id')} has no recorded fingerprint")
         out[int(entry["key_id"])] = str(fingerprint)
     return out
 
@@ -189,18 +187,14 @@ class PrecomputedEncryptedCIFAR(Dataset):
         self.with_key = with_key
         self.manifest = load_manifest(self.root)
         self.scheme = (
-            normalize_scheme(scheme)
-            if scheme is not None
-            else manifest_scheme(self.manifest)
+            normalize_scheme(scheme) if scheme is not None else manifest_scheme(self.manifest)
         )
 
         directory = split_dir(self.root, split)
         if not directory.is_dir():
             raise FileNotFoundError(f"Split directory not found: {directory}")
 
-        self._key_embed_dim = int(
-            self.manifest.get("key_policy", {}).get("key_embed_dim", 256)
-        )
+        self._key_embed_dim = int(self.manifest.get("key_policy", {}).get("key_embed_dim", 256))
 
         self._images = np.load(
             directory / "images.npy",
@@ -218,32 +212,24 @@ class PrecomputedEncryptedCIFAR(Dataset):
             else np.zeros(len(self._labels), dtype=np.int16)
         )
 
-        if not (
-            len(self._images) == len(self._labels) == len(self._key_ids)
-        ):
+        if not (len(self._images) == len(self._labels) == len(self._key_ids)):
             raise ValueError(
                 f"Split '{split}' has inconsistent lengths: images="
                 f"{len(self._images)}, labels={len(self._labels)}, "
                 f"key_ids={len(self._key_ids)}"
             )
-        if self._source_indices is not None and len(self._source_indices) != len(
-            self._labels
-        ):
+        if self._source_indices is not None and len(self._source_indices) != len(self._labels):
             raise ValueError(f"Split '{split}' source_indices length mismatch")
         self._ring: Dict[int, KeyConditioning] = {}
         if with_key:
             if not keys_by_id:
-                raise ValueError(
-                    f"Split '{split}' requires keys_by_id because with_key=True"
-                )
+                raise ValueError(f"Split '{split}' requires keys_by_id because with_key=True")
             used_key_ids = {int(k) for k in np.unique(self._key_ids)}
             missing = used_key_ids - {int(k) for k in keys_by_id}
             if missing:
                 raise ValueError(f"Missing keys for key_ids {sorted(missing)}")
             if split.startswith("test_unseen_key"):
-                held_out = (self.manifest.get("key_policy") or {}).get(
-                    "held_out_test_sets"
-                ) or []
+                held_out = (self.manifest.get("key_policy") or {}).get("held_out_test_sets") or []
                 match = [
                     entry
                     for entry in held_out
@@ -255,16 +241,13 @@ class PrecomputedEncryptedCIFAR(Dataset):
                         "the manifest held_out_test_sets"
                     )
                 fingerprints = {
-                    int(key_id): str(match[0]["fingerprint"])
-                    for key_id in used_key_ids
+                    int(key_id): str(match[0]["fingerprint"]) for key_id in used_key_ids
                 }
             else:
                 fingerprints = _manifest_fingerprints(self.manifest)
             missing_fp = used_key_ids - set(fingerprints)
             if missing_fp:
-                raise ValueError(
-                    f"Manifest has no fingerprint for key_ids {sorted(missing_fp)}"
-                )
+                raise ValueError(f"Manifest has no fingerprint for key_ids {sorted(missing_fp)}")
             self._ring = key_conditioning_ring(
                 keys_by_id,
                 scheme=self.scheme,

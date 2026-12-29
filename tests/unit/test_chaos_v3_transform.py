@@ -51,6 +51,7 @@ def images() -> np.ndarray:
 # E-D1 -- S-box and the miniature 2x2 golden vector (plan section 4.5)
 # ---------------------------------------------------------------------------
 
+
 def test_e_d1_sbox_matches_published_values():
     for value, expected in ((1, 0x7C), (2, 0x77), (3, 0x7B), (4, 0xF2), (0, 0x63)):
         assert int(tf.SBOX[value]) == expected
@@ -79,6 +80,7 @@ def test_e_d1_miniature_golden_vector():
 # ---------------------------------------------------------------------------
 # E-Pa, E-Pb, E-Pd -- patch convention (plan section 4.7)
 # ---------------------------------------------------------------------------
+
 
 def test_e_pa_patchify_round_trip_on_1000_images(images):
     for image in images[:1_000]:
@@ -111,7 +113,7 @@ def test_e_pb_patch_geometry_is_row_major():
 def test_e_pd_known_permutation_both_directions():
     """A cyclic shift pins the documented ``out[j] = in[Q[j]]`` convention."""
     patches = np.arange(36, dtype=np.uint8).reshape(36, 1, 1).repeat(2, axis=1).repeat(3, axis=2)
-    q = np.roll(np.arange(36), -1)          # cyclic shift by one
+    q = np.roll(np.arange(36), -1)  # cyclic shift by one
     shuffled = tf.shuffle(patches, q)
     assert int(shuffled[0, 0, 0]) == 1 and int(shuffled[35, 0, 0]) == 0
     assert np.array_equal(tf.unshuffle(shuffled, q), patches)
@@ -136,6 +138,7 @@ def test_e_pd_encrypt_with_injected_permutation():
 # ---------------------------------------------------------------------------
 # E-D2 -- 16x16 reversibility (plan sections 4.5, 11)
 # ---------------------------------------------------------------------------
+
 
 def test_e_d2_per_pass_inverse_on_1000_patches():
     rng = np.random.default_rng(3)
@@ -165,6 +168,7 @@ def test_e_d2_full_round_trip_on_1000_images(images, stream_key):
 # E1 -- exact round trip on 2,000 images
 # ---------------------------------------------------------------------------
 
+
 def test_e1_round_trip_on_2000_images(images, stream_key):
     mismatched = 0
     changed = 0
@@ -182,6 +186,7 @@ def test_e1_round_trip_on_2000_images(images, stream_key):
 # E5 -- deterministic re-encryption (plan section 4.6.2)
 # ---------------------------------------------------------------------------
 
+
 def test_e5_reencryption_is_byte_identical(images, stream_key):
     for index in range(100):
         first = tf.encrypt_image(images[index], KEY, SPLIT, index, stream_key=stream_key)
@@ -194,7 +199,7 @@ def test_nonce_changes_layout_not_content(images, stream_key):
     image = images[0]
     a = tf.patchify(tf.encrypt_image(image, KEY, SPLIT, 0, stream_key=stream_key))
     b = tf.patchify(tf.encrypt_image(image, KEY, SPLIT, 1, stream_key=stream_key))
-    assert not np.array_equal(a, b)                     # layout differs
+    assert not np.array_equal(a, b)  # layout differs
     q0 = ks.derive_patch_permutation(stream_key.k0, SPLIT, 0)
     q1 = ks.derive_patch_permutation(stream_key.k0, SPLIT, 1)
     # Undo each image's own shuffle: the multiset of stored patches is identical.
@@ -205,6 +210,7 @@ def test_nonce_changes_layout_not_content(images, stream_key):
 # E4 -- key diffusion (plan section 11)
 # ---------------------------------------------------------------------------
 
+
 def test_e4_one_bit_key_change_diffuses(stream_key):
     """E4 (designated pair): bit rate 0.505501, byte rate 0.996094, perm 0.998698.
 
@@ -214,7 +220,9 @@ def test_e4_one_bit_key_change_diffuses(stream_key):
     other = tf.StreamKey.for_key(KEY[:-1] + chr(ord(KEY[-1]) ^ 1))
     assert other.k0 != stream_key.k0
 
-    changed = float(np.mean([np.mean(other.permutation[c] != stream_key.permutation[c]) for c in range(3)]))
+    changed = float(
+        np.mean([np.mean(other.permutation[c] != stream_key.permutation[c]) for c in range(3)])
+    )
     assert changed >= 0.99, f"only {changed:.4f} of P_c positions changed"
 
     bits = np.concatenate(
@@ -246,6 +254,7 @@ def test_e4_one_bit_key_change_diffuses(stream_key):
 # E-N -- permutation and nonce gates (plan section 4.6)
 # ---------------------------------------------------------------------------
 
+
 def test_e_n_derived_permutation_valid_and_invertible():
     q = ks.derive_patch_permutation(ks.derive_root(KEY), SPLIT, 7)
     assert q.shape == (36,)
@@ -265,6 +274,7 @@ def test_e_n_wrong_index_or_key_cannot_decrypt(images, stream_key):
 # ---------------------------------------------------------------------------
 # Diffusion radius (plan section 4.5 measured property)
 # ---------------------------------------------------------------------------
+
 
 def test_one_bit_plaintext_change_stays_in_its_patch(stream_key):
     rng = np.random.default_rng(5)
@@ -313,8 +323,16 @@ def test_encrypt_image_rejects_non_bundle():
 # Validation and error handling
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("bad", [np.zeros((96, 96), np.uint8), np.zeros((96, 96, 4), np.uint8),
-                                 np.zeros((32, 32, 3), np.uint8), np.zeros((96, 96, 3), np.float32)])
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        np.zeros((96, 96), np.uint8),
+        np.zeros((96, 96, 4), np.uint8),
+        np.zeros((32, 32, 3), np.uint8),
+        np.zeros((96, 96, 3), np.float32),
+    ],
+)
 def test_patchify_rejects_bad_images(bad):
     with pytest.raises((ValueError, TypeError)):
         tf.patchify(bad)

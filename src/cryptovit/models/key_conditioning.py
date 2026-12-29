@@ -96,9 +96,7 @@ def _key_bytes(key) -> bytes:
 def normalize_scheme(scheme) -> str:
     """Return a registered scheme identifier or raise."""
     if not isinstance(scheme, str) or not scheme.strip():
-        raise KeyConditioningError(
-            f"scheme must be a non-empty string; got {scheme!r}"
-        )
+        raise KeyConditioningError(f"scheme must be a non-empty string; got {scheme!r}")
     name = scheme.strip()
     if name in ("v1", "v2", "cv_chaos_v3"):
         return name
@@ -113,9 +111,7 @@ def normalize_scheme(scheme) -> str:
 def normalize_key_fingerprint(value, name: str = "key_fingerprint") -> str:
     """Check the established 16-hex fingerprint format."""
     if not isinstance(value, str) or not _FINGERPRINT_RE.match(value):
-        raise KeyConditioningError(
-            f"{name} must be 16 lowercase hex characters; got {value!r}"
-        )
+        raise KeyConditioningError(f"{name} must be 16 lowercase hex characters; got {value!r}")
     return value
 
 
@@ -211,9 +207,11 @@ def validate_conditioning(
     scheme = normalize_scheme(conditioning.scheme)
     if scheme != conditioning.scheme:
         raise KeyConditioningError("conditioning.scheme is not normalised")
-    if isinstance(conditioning.embed_dim, bool) or not isinstance(
-        conditioning.embed_dim, int
-    ) or conditioning.embed_dim < 1:
+    if (
+        isinstance(conditioning.embed_dim, bool)
+        or not isinstance(conditioning.embed_dim, int)
+        or conditioning.embed_dim < 1
+    ):
         raise KeyConditioningError("conditioning.embed_dim must be a positive integer")
     if not isinstance(conditioning.embedding, torch.Tensor):
         raise TypeError(
@@ -223,8 +221,7 @@ def validate_conditioning(
     emb = conditioning.embedding
     if emb.dim() != 2:
         raise KeyConditioningError(
-            "conditioning.embedding must be 2-D (rows, embed_dim); "
-            f"got shape {tuple(emb.shape)}"
+            f"conditioning.embedding must be 2-D (rows, embed_dim); got shape {tuple(emb.shape)}"
         )
     if emb.shape[1] != conditioning.embed_dim:
         raise KeyConditioningError(
@@ -241,8 +238,7 @@ def validate_conditioning(
         raise KeyConditioningError("conditioning.embedding contains non-finite values")
     if embed_dim is not None and conditioning.embed_dim != embed_dim:
         raise KeyConditioningError(
-            f"conditioning embed_dim {conditioning.embed_dim} does not match "
-            f"expected {embed_dim}"
+            f"conditioning embed_dim {conditioning.embed_dim} does not match expected {embed_dim}"
         )
     if device is not None and emb.device != torch.device(device):
         raise KeyConditioningError(
@@ -255,9 +251,7 @@ def validate_conditioning(
         normalize_key_fingerprint(fp)
     elif isinstance(fp, tuple):
         if len(fp) != rows:
-            raise KeyConditioningError(
-                f"conditioning has {len(fp)} fingerprints for {rows} rows"
-            )
+            raise KeyConditioningError(f"conditioning has {len(fp)} fingerprints for {rows} rows")
         for value in fp:
             normalize_key_fingerprint(value)
     else:
@@ -378,9 +372,7 @@ def collate_key_conditioned_batch(batch):
         return images, labels, merge_conditionings(key_items)
     if all(isinstance(item, torch.Tensor) for item in key_items):
         return images, labels, default_collate(key_items)
-    raise TypeError(
-        "batch keys must all be KeyConditioning objects or all legacy torch.Tensors"
-    )
+    raise TypeError("batch keys must all be KeyConditioning objects or all legacy torch.Tensors")
 
 
 def merge_conditionings(items: Iterable[KeyConditioning]) -> KeyConditioning:
@@ -392,14 +384,10 @@ def merge_conditionings(items: Iterable[KeyConditioning]) -> KeyConditioning:
         validate_conditioning(item)
     schemes = {item.scheme for item in keys}
     if len(schemes) != 1:
-        raise KeyConditioningError(
-            f"cannot mix encryption schemes in one batch: {sorted(schemes)}"
-        )
+        raise KeyConditioningError(f"cannot mix encryption schemes in one batch: {sorted(schemes)}")
     dims = {item.embed_dim for item in keys}
     if len(dims) != 1:
-        raise KeyConditioningError(
-            f"cannot mix key embedding widths in one batch: {sorted(dims)}"
-        )
+        raise KeyConditioningError(f"cannot mix key embedding widths in one batch: {sorted(dims)}")
     versions = {item.representation_version for item in keys}
     if len(versions) != 1:
         raise KeyConditioningError("cannot mix key representation versions in one batch")
@@ -411,13 +399,12 @@ def merge_conditionings(items: Iterable[KeyConditioning]) -> KeyConditioning:
         embeddings.append(item.embedding)
         fps = item.fingerprints_for_rows(rows)
         if len(fps) != 1 and len(fps) != rows:
-            raise KeyConditioningError(
-                f"conditioning has {len(fps)} fingerprints for {rows} rows"
-            )
+            raise KeyConditioningError(f"conditioning has {len(fps)} fingerprints for {rows} rows")
         fingerprints.extend(fps[:1] if len(fps) == 1 else fps)
     embedding = torch.cat(embeddings, dim=0)
     share_one = all(
-        isinstance(item.key_fingerprint, str) or len(set(item.fingerprints_for_rows(item.embedding.shape[0]))) == 1
+        isinstance(item.key_fingerprint, str)
+        or len(set(item.fingerprints_for_rows(item.embedding.shape[0]))) == 1
         for item in keys
     )
     if share_one and len(set(fingerprints)) == 1:

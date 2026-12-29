@@ -84,6 +84,7 @@ def per_key_streams() -> list[tuple[str, np.ndarray]]:
 # H2f -- divergence consistency
 # ---------------------------------------------------------------------------
 
+
 def test_divergence_constant():
     assert hc.DIVERGENCE == pytest.approx(-44.0 / 3.0, abs=0.0)
     assert hc.DIVERGENCE == pytest.approx(-hc.A - 1.0 - hc.B + hc.D, abs=0.0)
@@ -114,6 +115,7 @@ def test_spectrum_operating_point(fast_spectrum):
 # ---------------------------------------------------------------------------
 # H5f -- byte uniformity
 # ---------------------------------------------------------------------------
+
 
 def test_h5f_per_key_gate(per_key_streams, gate_script):
     """H5f: per-key chi-square at the approved 100,000 bytes, Holm-corrected.
@@ -203,6 +205,7 @@ def test_h5f_no_short_exact_repeat(per_key_streams):
 # H7f -- initial-condition mapping
 # ---------------------------------------------------------------------------
 
+
 def test_h7f_map_ic_determinism_and_range():
     """H7f: identical for repeated calls, every component in [-15, 15]."""
     key = root_key("CV-P3-H7f")
@@ -269,13 +272,13 @@ GOLDEN = [
     (0.0, 0x00),
     (-0.0, 0x00),
     (1.0, 0x00),
-    (-3.25, 0x00),          # abs-fraction 0.25, signed fraction -0.75
+    (-3.25, 0x00),  # abs-fraction 0.25, signed fraction -0.75
     (-2.5, 0x00),
     (7.0000001, 0x01),
     (22.9, 0x66),
     (-23.6, 0x99),
     (0.123456789, 0xDD),
-    (-0.987654321, 0xE9),   # signed variant gives 0x41 for this sample
+    (-0.987654321, 0xE9),  # signed variant gives 0x41 for this sample
 ]
 
 
@@ -319,6 +322,7 @@ def test_sample_to_byte_rejects_non_finite():
 # ---------------------------------------------------------------------------
 # Structural contract
 # ---------------------------------------------------------------------------
+
 
 def test_rk4_scalar_matches_numpy_path():
     """The pure-Python fast path must agree with the numpy step exactly."""
@@ -409,11 +413,7 @@ def test_cross_key_correlation_within_noise(cross_key_traces):
     traces = cross_key_traces
     centred = traces - traces.mean(axis=1, keepdims=True)
     normed = centred / centred.std(axis=1, keepdims=True)
-    pairs = [
-        abs(float(np.mean(normed[i] * normed[j])))
-        for i in range(4)
-        for j in range(i + 1, 4)
-    ]
+    pairs = [abs(float(np.mean(normed[i] * normed[j]))) for i in range(4) for j in range(i + 1, 4)]
     assert float(np.mean(pairs)) < 0.10, f"mean |r| {np.mean(pairs):.3f}"
     assert float(np.max(pairs)) < 0.20, f"max |r| {np.max(pairs):.3f}"
 
@@ -441,6 +441,7 @@ def test_jacobian_matches_numerical_difference():
 # ---------------------------------------------------------------------------
 # Input validation and fail-closed behaviour
 # ---------------------------------------------------------------------------
+
 
 def test_map_ic_rejects_invalid_inputs():
     key = root_key("CV-P3-invalid")

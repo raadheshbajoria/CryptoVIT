@@ -124,9 +124,7 @@ def test_a_key_changes_the_forward_pass_not_only_the_features():
 
 def test_no_information_leaks_between_samples_in_a_batch():
     model = _cryptovit(dropout=0.0).eval()
-    per_sample = torch.stack(
-        [torch.randn(1, 3, 32, 32) for _ in range(4)]
-    ).squeeze(1)
+    per_sample = torch.stack([torch.randn(1, 3, 32, 32) for _ in range(4)]).squeeze(1)
     key = _key("shared")
     with torch.no_grad():
         batched = model(per_sample, key_embedding=key)
@@ -143,10 +141,7 @@ def test_per_sample_keys_are_not_mixed_between_rows():
     with torch.no_grad():
         batched = model(images, key_embedding=keys)
         singles = torch.cat(
-            [
-                model(images[i : i + 1], key_embedding=keys[i : i + 1])
-                for i in range(3)
-            ],
+            [model(images[i : i + 1], key_embedding=keys[i : i + 1]) for i in range(3)],
             dim=0,
         )
     assert torch.allclose(batched, singles, atol=1e-6)
@@ -154,26 +149,54 @@ def test_per_sample_keys_are_not_mixed_between_rows():
 
 def test_recorded_parameter_counts_and_token_counts():
     vit_tiny = VisionTransformer(
-        image_size=96, patch_size=16, in_channels=3, num_classes=10,
-        embed_dim=96, depth=4, num_heads=3, mlp_ratio=4.0, dropout=0.1,
-        attn_dropout=0.0, drop_path_rate=0.1, pool="cls",
+        image_size=96,
+        patch_size=16,
+        in_channels=3,
+        num_classes=10,
+        embed_dim=96,
+        depth=4,
+        num_heads=3,
+        mlp_ratio=4.0,
+        dropout=0.1,
+        attn_dropout=0.0,
+        drop_path_rate=0.1,
+        pool="cls",
     )
     assert model_summary(vit_tiny)["params"] == 525_994
     assert model_summary(vit_tiny)["tokens"] == 37
 
     cryptovit = CryptoViT(
-        image_size=96, patch_size=16, in_channels=3, num_classes=10,
-        embed_dim=96, depth=4, num_heads=3, mlp_ratio=4.0, dropout=0.1,
-        attn_dropout=0.0, drop_path_rate=0.1, pool="cls",
-        hidden_dim=64, key_embed_dim=256,
+        image_size=96,
+        patch_size=16,
+        in_channels=3,
+        num_classes=10,
+        embed_dim=96,
+        depth=4,
+        num_heads=3,
+        mlp_ratio=4.0,
+        dropout=0.1,
+        attn_dropout=0.0,
+        drop_path_rate=0.1,
+        pool="cls",
+        hidden_dim=64,
+        key_embed_dim=256,
     )
     assert model_summary(cryptovit)["params"] == 3_042_634
     assert model_summary(cryptovit)["tokens"] == 37
 
     derma = VisionTransformer(
-        image_size=224, patch_size=16, in_channels=3, num_classes=7,
-        embed_dim=192, depth=6, num_heads=3, mlp_ratio=4.0, dropout=0.1,
-        attn_dropout=0.0, drop_path_rate=0.1, pool="cls",
+        image_size=224,
+        patch_size=16,
+        in_channels=3,
+        num_classes=7,
+        embed_dim=192,
+        depth=6,
+        num_heads=3,
+        mlp_ratio=4.0,
+        dropout=0.1,
+        attn_dropout=0.0,
+        drop_path_rate=0.1,
+        pool="cls",
     )
     assert model_summary(derma)["params"] == 2_856_583
     assert model_summary(derma)["tokens"] == 197
@@ -225,8 +248,15 @@ def test_standard_vit_has_no_key_argument():
     parameters = list(inspect.signature(VisionTransformer.forward).parameters)
     assert parameters == ["self", "x"]
     vit = VisionTransformer(
-        image_size=32, patch_size=8, in_channels=3, num_classes=10,
-        embed_dim=32, depth=1, num_heads=2, dropout=0.0, drop_path_rate=0.0,
+        image_size=32,
+        patch_size=8,
+        in_channels=3,
+        num_classes=10,
+        embed_dim=32,
+        depth=1,
+        num_heads=2,
+        dropout=0.0,
+        drop_path_rate=0.0,
     ).eval()
     with pytest.raises(TypeError):
         vit(torch.randn(1, 3, 32, 32), key_embedding=_key("k"))

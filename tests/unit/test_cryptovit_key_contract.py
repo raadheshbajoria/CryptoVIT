@@ -165,8 +165,14 @@ def test_standard_patch_embedding_ablation_still_requires_key():
 
 def test_standard_vit_forward_is_unchanged():
     vit = VisionTransformer(
-        image_size=32, patch_size=8, embed_dim=32, depth=1, num_heads=2,
-        num_classes=10, dropout=0.0, drop_path_rate=0.0,
+        image_size=32,
+        patch_size=8,
+        embed_dim=32,
+        depth=1,
+        num_heads=2,
+        num_classes=10,
+        dropout=0.0,
+        drop_path_rate=0.0,
     ).eval()
     with torch.no_grad():
         out = vit(torch.randn(2, 3, 32, 32))
@@ -185,11 +191,19 @@ def test_key_embedding_function_is_deterministic_and_bounded():
 
 def test_build_model_cryptovit_from_config():
     cfg = load_config()
-    cfg.model.update({
-        "name": "cryptovit", "image_size": 32, "patch_size": 8,
-        "embed_dim": 32, "depth": 1, "num_heads": 2, "num_classes": 10,
-        "hidden_dim": 8, "key_embed_dim": 16,
-    })
+    cfg.model.update(
+        {
+            "name": "cryptovit",
+            "image_size": 32,
+            "patch_size": 8,
+            "embed_dim": 32,
+            "depth": 1,
+            "num_heads": 2,
+            "num_classes": 10,
+            "hidden_dim": 8,
+            "key_embed_dim": 16,
+        }
+    )
     model = build_model(cfg)
     assert isinstance(model, CryptoViT)
     out = model(torch.randn(1, 3, 32, 32), key_embedding=_key())

@@ -37,7 +37,6 @@ import time
 from pathlib import Path
 from typing import Dict, List, Optional
 
-import numpy as np
 import torch
 from omegaconf import OmegaConf
 from torch.utils.data import DataLoader
@@ -46,11 +45,11 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 sys.path.insert(0, str(PROJECT_ROOT))
 
+from cryptovit.crypto.streams import key_fingerprint
 from cryptovit.datasets.precomputed_encrypted import (
     PrecomputedEncryptedCIFAR,
     load_manifest,
 )
-from cryptovit.crypto.streams import key_fingerprint
 from cryptovit.evaluation.batch_compat import evaluate_model_batched
 from cryptovit.evaluation.metrics import print_metrics_table
 from cryptovit.models import build_model
@@ -67,8 +66,16 @@ from scripts.train_review_baseline import plot_confusion_matrix, plot_training_h
 logger = logging.getLogger("cryptovit.train_cryptovit")
 
 CIFAR10_CLASSES = [
-    "airplane", "automobile", "bird", "cat", "deer",
-    "dog", "frog", "horse", "ship", "truck",
+    "airplane",
+    "automobile",
+    "bird",
+    "cat",
+    "deer",
+    "dog",
+    "frog",
+    "horse",
+    "ship",
+    "truck",
 ]
 
 
@@ -76,13 +83,13 @@ CIFAR10_CLASSES = [
 # Key handling
 # ---------------------------------------------------------------------------
 
+
 def validate_keys(manifest: Dict, keys: List[str]) -> None:
     """Check supplied keys against the dataset's recorded fingerprints."""
     expected = manifest["key_policy"]["key_ids"]
     if len(keys) != len(expected):
         raise ValueError(
-            f"Dataset expects {len(expected)} key(s), got {len(keys)}. "
-            "Supply keys in key_id order."
+            f"Dataset expects {len(expected)} key(s), got {len(keys)}. Supply keys in key_id order."
         )
     for entry, key in zip(sorted(expected, key=lambda e: e["key_id"]), keys):
         actual = key_fingerprint(key)
@@ -96,6 +103,7 @@ def validate_keys(manifest: Dict, keys: List[str]) -> None:
 # ---------------------------------------------------------------------------
 # Model / loaders
 # ---------------------------------------------------------------------------
+
 
 def build_cryptovit_model(cfg, feature_dim: Optional[int] = None):
     """Build CryptoViT at the reviewed input geometry."""
@@ -128,32 +136,47 @@ def build_loaders(
     test_ds = PrecomputedEncryptedCIFAR(data_dir, "test", keys_by_id=ring, with_key=True)
     if limit is not None:
         from torch.utils.data import Subset
+
         train_ds = Subset(train_ds, range(min(limit, len(train_ds))))
         val_ds = Subset(val_ds, range(min(limit, len(val_ds))))
         test_ds = Subset(test_ds, range(min(limit, len(test_ds))))
 
     train_loader = DataLoader(
-        train_ds, batch_size=batch_size, shuffle=True,
-        num_workers=num_workers, pin_memory=pin_memory, drop_last=True,
+        train_ds,
+        batch_size=batch_size,
+        shuffle=True,
+        num_workers=num_workers,
+        pin_memory=pin_memory,
+        drop_last=True,
         generator=torch.Generator().manual_seed(42),
         collate_fn=collate_key_conditioned_batch,
     )
     val_loader = DataLoader(
-        val_ds, batch_size=eval_batch_size, shuffle=False,
-        num_workers=num_workers, pin_memory=pin_memory,
+        val_ds,
+        batch_size=eval_batch_size,
+        shuffle=False,
+        num_workers=num_workers,
+        pin_memory=pin_memory,
         collate_fn=collate_key_conditioned_batch,
     )
     test_loader = DataLoader(
-        test_ds, batch_size=eval_batch_size, shuffle=False,
-        num_workers=num_workers, pin_memory=pin_memory,
+        test_ds,
+        batch_size=eval_batch_size,
+        shuffle=False,
+        num_workers=num_workers,
+        pin_memory=pin_memory,
         collate_fn=collate_key_conditioned_batch,
     )
     return (train_ds, val_ds, test_ds), (train_loader, val_loader, test_loader)
 
 
 def measure_latency(
-    model, key_embedding: torch.Tensor, device: torch.device,
-    input_size: int = 96, warmups: int = 20, trials: int = 100,
+    model,
+    key_embedding: torch.Tensor,
+    device: torch.device,
+    input_size: int = 96,
+    warmups: int = 20,
+    trials: int = 100,
 ) -> float:
     """Batch-one forward latency (preprocessing excluded), milliseconds."""
     sample = torch.zeros(1, 3, input_size, input_size, device=device)
@@ -175,14 +198,23 @@ def measure_latency(
 # Main
 # ---------------------------------------------------------------------------
 
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", required=True)
     parser.add_argument("--output-dir", required=True)
-    parser.add_argument("--key", action="append", default=[],
-                        help="Encryption key(s), in key_id order. Repeat for multi-key.")
-    parser.add_argument("--held-out-key", action="append", default=[],
-                        help="Held-out key(s) matching test_unseen_key<k> splits.")
+    parser.add_argument(
+        "--key",
+        action="append",
+        default=[],
+        help="Encryption key(s), in key_id order. Repeat for multi-key.",
+    )
+    parser.add_argument(
+        "--held-out-key",
+        action="append",
+        default=[],
+        help="Held-out key(s) matching test_unseen_key<k> splits.",
+    )
     parser.add_argument("--epochs", type=int, default=60)
     parser.add_argument("--patience", type=int, default=15)
     parser.add_argument("--batch-size", type=int, default=64)
@@ -190,12 +222,18 @@ def main() -> None:
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--num-workers", type=int, default=2)
-    parser.add_argument("--smoke", action="store_true",
-                        help="2 epochs, capped steps, no claim of a result.")
-    parser.add_argument("--limit", type=int, default=None,
-                        help="Use only the first N samples per split (smoke/verification).")
-    parser.add_argument("--no-test", action="store_true",
-                        help="Skip the final test-set pass (smoke/debug only).")
+    parser.add_argument(
+        "--smoke", action="store_true", help="2 epochs, capped steps, no claim of a result."
+    )
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Use only the first N samples per split (smoke/verification).",
+    )
+    parser.add_argument(
+        "--no-test", action="store_true", help="Skip the final test-set pass (smoke/debug only)."
+    )
     args = parser.parse_args()
 
     data_dir = Path(args.data_dir)
@@ -207,7 +245,8 @@ def main() -> None:
     # A pre-registered protocol document may already exist; nothing else may.
     existing = (
         [p for p in exp_dir.iterdir() if p.name != "EXPERIMENT_PROTOCOL.md"]
-        if exp_dir.exists() else []
+        if exp_dir.exists()
+        else []
     )
     if existing:
         raise FileExistsError(f"Experiment directory is not empty: {exp_dir}")
@@ -238,8 +277,7 @@ def main() -> None:
     key_mode = key_policy["mode"]
     logger.info("=" * 70)
     logger.info("CryptoViT encrypted-image training")
-    logger.info("Data          : %s (mode=%s, %s)", data_dir, key_mode,
-                manifest["split_source"])
+    logger.info("Data          : %s (mode=%s, %s)", data_dir, key_mode, manifest["split_source"])
     logger.info("Keys          : %d supplied; fingerprints match manifest", len(args.key))
     logger.info("Experiment    : %s", exp_dir)
     logger.info("Epochs        : %d (patience %d)", epochs, patience)
@@ -261,24 +299,34 @@ def main() -> None:
     set_seed(cfg.project.seed)
     device = get_device(cfg)
     pin_memory = torch.cuda.is_available()
-    logger.info("Device        : %s (%s)", device,
-                torch.cuda.get_device_name(0) if device.type == "cuda" else "CPU")
+    logger.info(
+        "Device        : %s (%s)",
+        device,
+        torch.cuda.get_device_name(0) if device.type == "cuda" else "CPU",
+    )
 
-    limit = (args.limit if args.limit is not None else (200 if args.smoke else None))
+    limit = args.limit if args.limit is not None else (200 if args.smoke else None)
     datasets, (train_loader, val_loader, test_loader) = build_loaders(
-        data_dir, args.key, batch_size, args.eval_batch_size,
-        num_workers, pin_memory, limit=limit,
+        data_dir,
+        args.key,
+        batch_size,
+        args.eval_batch_size,
+        num_workers,
+        pin_memory,
+        limit=limit,
     )
     train_ds, val_ds, test_ds = datasets
     logger.info(
         "Splits        : train=%d val=%d test=%d | classes=%d | limit=%s",
-        len(train_ds), len(val_ds), len(test_ds), len(CIFAR10_CLASSES), limit,
+        len(train_ds),
+        len(val_ds),
+        len(test_ds),
+        len(CIFAR10_CLASSES),
+        limit,
     )
 
     # Record configuration before training starts.
-    (exp_dir / "config.yaml").write_text(
-        OmegaConf.to_yaml(cfg, resolve=True), encoding="utf-8"
-    )
+    (exp_dir / "config.yaml").write_text(OmegaConf.to_yaml(cfg, resolve=True), encoding="utf-8")
 
     model = build_cryptovit_model(cfg)
     param_count = sum(p.numel() for p in model.parameters() if p.requires_grad)
@@ -290,17 +338,13 @@ def main() -> None:
     history = trainer.fit(train_loader, val_loader)
     train_seconds = time.perf_counter() - start
 
-    (exp_dir / "history.json").write_text(
-        json.dumps(history, indent=2), encoding="utf-8"
-    )
+    (exp_dir / "history.json").write_text(json.dumps(history, indent=2), encoding="utf-8")
     plot_training_history(history, exp_dir / "loss_acc_curves.png")
 
     best_path = trainer.ckpt_manager.best_checkpoint()
     if best_path is None:
         raise RuntimeError("Training produced no validation-selected checkpoint")
-    best_epoch = int(
-        max(range(len(history["val_acc"])), key=history["val_acc"].__getitem__) + 1
-    )
+    best_epoch = int(max(range(len(history["val_acc"])), key=history["val_acc"].__getitem__) + 1)
     trainer.load_best_checkpoint()
 
     # Strict reload into a fresh model, mirroring API startup.
@@ -320,11 +364,16 @@ def main() -> None:
     if not args.no_test:
         logger.info("Evaluating selected checkpoint on the encrypted official test set")
         test_metrics = evaluate_model_batched(
-            reloaded, test_loader, device, use_amp=use_amp,
-            class_names=CIFAR10_CLASSES, num_classes=10,
+            reloaded,
+            test_loader,
+            device,
+            use_amp=use_amp,
+            class_names=CIFAR10_CLASSES,
+            num_classes=10,
         )
         plot_confusion_matrix(
-            test_metrics["confusion_matrix"], CIFAR10_CLASSES,
+            test_metrics["confusion_matrix"],
+            CIFAR10_CLASSES,
             exp_dir / "confusion_matrix.png",
         )
         metrics["test"] = test_metrics
@@ -338,14 +387,20 @@ def main() -> None:
             ring = {0: held_key}
             ds = PrecomputedEncryptedCIFAR(data_dir, split, keys_by_id=ring, with_key=True)
             loader = DataLoader(
-                ds, batch_size=args.eval_batch_size, shuffle=False,
+                ds,
+                batch_size=args.eval_batch_size,
+                shuffle=False,
                 num_workers=args.num_workers,
                 collate_fn=collate_key_conditioned_batch,
             )
             logger.info("Evaluating unseen key %d on %s", order, split)
             unseen = evaluate_model_batched(
-                reloaded, loader, device, use_amp=use_amp,
-                class_names=CIFAR10_CLASSES, num_classes=10,
+                reloaded,
+                loader,
+                device,
+                use_amp=use_amp,
+                class_names=CIFAR10_CLASSES,
+                num_classes=10,
             )
             print_metrics_table(unseen)
             metrics[f"unseen_key_{order}"] = unseen
@@ -357,25 +412,27 @@ def main() -> None:
             "batch size 1, 20 warmups then 100 synchronized forward passes, "
             "preprocessing excluded, key embedding included"
         )
-        metrics["test"].update({
-            "train_time_seconds": train_seconds,
-            "train_samples": len(train_ds),
-            "val_samples": len(val_ds),
-            "model_name": "cryptovit",
-            "dataset_name": "cifar10-encrypted",
-            "best_checkpoint": best_path.relative_to(PROJECT_ROOT).as_posix(),
-            "best_epoch": best_epoch,
-            "selection": (
-                "highest encrypted-validation accuracy; earliest epoch retained on "
-                "ties; official test evaluated once after selection"
-            ),
-            "key_policy": {
-                "mode": key_mode,
-                "evaluated_key_ids": list(range(len(args.key))),
-                "fingerprints": [key_fingerprint(k) for k in args.key],
-                "held_out": bool(args.held_out_key),
-            },
-        })
+        metrics["test"].update(
+            {
+                "train_time_seconds": train_seconds,
+                "train_samples": len(train_ds),
+                "val_samples": len(val_ds),
+                "model_name": "cryptovit",
+                "dataset_name": "cifar10-encrypted",
+                "best_checkpoint": best_path.relative_to(PROJECT_ROOT).as_posix(),
+                "best_epoch": best_epoch,
+                "selection": (
+                    "highest encrypted-validation accuracy; earliest epoch retained on "
+                    "ties; official test evaluated once after selection"
+                ),
+                "key_policy": {
+                    "mode": key_mode,
+                    "evaluated_key_ids": list(range(len(args.key))),
+                    "fingerprints": [key_fingerprint(k) for k in args.key],
+                    "held_out": bool(args.held_out_key),
+                },
+            }
+        )
         print_metrics_table(metrics["test"])
         (exp_dir / "test_metrics.json").write_text(
             json.dumps(metrics["test"], indent=2), encoding="utf-8"
@@ -401,7 +458,9 @@ def main() -> None:
         "split_indices_sha256": manifest.get("split_indices_sha256"),
         "split_source": manifest.get("split_source"),
         "samples_per_split": {
-            "train": len(train_ds), "val": len(val_ds), "test": len(test_ds),
+            "train": len(train_ds),
+            "val": len(val_ds),
+            "test": len(test_ds),
         },
         "limit_per_split": limit,
         "data_manifest_sha256": hashlib.sha256(
@@ -432,9 +491,10 @@ def main() -> None:
     logger.info("=" * 70)
     logger.info(
         "Finished | epochs=%d best_epoch=%d best_val=%.4f%s",
-        len(history["val_acc"]), best_epoch, max(history["val_acc"]),
-        f" test_acc={metrics.get('test', {}).get('accuracy'):.4f}"
-        if metrics.get("test") else "",
+        len(history["val_acc"]),
+        best_epoch,
+        max(history["val_acc"]),
+        f" test_acc={metrics.get('test', {}).get('accuracy'):.4f}" if metrics.get("test") else "",
     )
     logger.info("Artifacts: %s", exp_dir)
     logger.info("=" * 70)

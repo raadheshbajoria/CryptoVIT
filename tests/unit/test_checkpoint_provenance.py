@@ -50,8 +50,7 @@ _FIXEDKEY_CKPT = (
     / "cryptovit_cifar10_fixedkey_20261114/checkpoints/checkpoint_epoch0006_acc0.3062.pt"
 )
 _FIXEDKEY_SIDECAR = (
-    _SIDECARS
-    / "cryptovit_cifar10_fixedkey_20261114/checkpoints/"
+    _SIDECARS / "cryptovit_cifar10_fixedkey_20261114/checkpoints/"
     "checkpoint_epoch0006_acc0.3062.pt.provenance.json"
 )
 _VIT_CKPT = (
@@ -59,8 +58,7 @@ _VIT_CKPT = (
     / "standard_vit_cifar10_improvement_20261024/checkpoints/checkpoint_epoch0054_acc0.6990.pt"
 )
 _VIT_SIDECAR = (
-    _SIDECARS
-    / "standard_vit_cifar10_improvement_20261024/checkpoints/"
+    _SIDECARS / "standard_vit_cifar10_improvement_20261024/checkpoints/"
     "checkpoint_epoch0054_acc0.6990.pt.provenance.json"
 )
 
@@ -223,8 +221,12 @@ def test_input_spec_for_run_needs_the_dataset_name():
 
 def test_cipher_scheme_is_only_derived_for_the_exact_v1_pipeline():
     scheme, evidence = derive_cipher_scheme(
-        {"encryption": {"system": "hyperchaotic_4d", "pipeline": [
-            "pixel_permutation", "dna_xor_diffusion", "chained_byte_xor"]}}
+        {
+            "encryption": {
+                "system": "hyperchaotic_4d",
+                "pipeline": ["pixel_permutation", "dna_xor_diffusion", "chained_byte_xor"],
+            }
+        }
     )
     assert scheme == "v1"
     assert "derived" in evidence

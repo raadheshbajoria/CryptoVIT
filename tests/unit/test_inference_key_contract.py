@@ -10,7 +10,6 @@ from cryptovit.inference.pipeline import ClassifierService, build_variant_model
 from cryptovit.models.cryptovit import CryptoViT
 from cryptovit.models.key_conditioning import KeyConditioningError
 
-
 TRAIN_KEY = "p6b-training-key-must-not-fallback"
 REQUEST_KEY = "p6b-request-key"
 
@@ -98,9 +97,7 @@ def test_variant_d_checks_expected_ciphertext_fingerprint():
     )
     assert good["class_id"] in (0, 1, 2)
     try:
-        service._classify(
-            "D", tensor, REQUEST_KEY, expected_fingerprint=key_fingerprint(TRAIN_KEY)
-        )
+        service._classify("D", tensor, REQUEST_KEY, expected_fingerprint=key_fingerprint(TRAIN_KEY))
     except KeyConditioningError as exc:
         assert "fingerprint" in str(exc)
     else:

@@ -275,9 +275,7 @@ def provenance_from_run_metadata(
 
     key_policy = metadata.get("key_policy") or {}
     key_ids = key_policy.get("key_ids") or []
-    fingerprints = [
-        entry.get("fingerprint") for entry in key_ids if isinstance(entry, Mapping)
-    ]
+    fingerprints = [entry.get("fingerprint") for entry in key_ids if isinstance(entry, Mapping)]
     metrics = metadata.get("test_metrics") or {}
     total_params = metadata.get("total_parameters")
 
@@ -471,9 +469,7 @@ def assert_comparable(
             values.append(value)
         unique = sorted({str(v) for v in values})
         if len(unique) > 1:
-            raise ComparabilityError(
-                f"records mix {key}: {unique}. Split the table by {key}."
-            )
+            raise ComparabilityError(f"records mix {key}: {unique}. Split the table by {key}.")
         shared[key] = values[0]
     return shared
 

@@ -18,7 +18,7 @@ import torch
 from omegaconf import OmegaConf
 from torch.utils.data import DataLoader
 
-from cryptovit.crypto.facade import encrypt_image, key_fingerprint as facade_key_fingerprint
+from cryptovit.crypto.facade import key_fingerprint as facade_key_fingerprint
 from cryptovit.crypto.streams import key_fingerprint
 from cryptovit.datasets.precomputed_encrypted import PrecomputedEncryptedCIFAR
 from cryptovit.encryption import decrypt, encrypt
@@ -42,7 +42,6 @@ from cryptovit.models.key_conditioning import (
 )
 from cryptovit.models.positional_encoding import KeyAwarePositionalEncoding
 from cryptovit.training import Trainer
-
 
 KEY_A = "p6b-correct-key-A"
 KEY_B = "p6b-wrong-key-B"
@@ -177,8 +176,7 @@ def test_conditioning_root_reuses_established_cipher_schedules():
     assert key_schedule_root(key, "v2") == hashlib.sha256(raw + b"perm").digest()
     assert key_schedule_root(key, "block2") == hashlib.sha256(raw + b"block").digest()
     assert (
-        key_schedule_root(key, "cv_chaos_v3")
-        == hashlib.sha256(b"CryptoViT/v3/root" + raw).digest()
+        key_schedule_root(key, "cv_chaos_v3") == hashlib.sha256(b"CryptoViT/v3/root" + raw).digest()
     )
 
 
@@ -315,8 +313,14 @@ def test_legacy_optional_contract_remains_isolated_and_works_without_key():
 
 def test_standard_vit_is_still_keyless():
     vit = VisionTransformer(
-        image_size=16, patch_size=8, embed_dim=16, depth=1, num_heads=2,
-        num_classes=3, dropout=0.0, drop_path_rate=0.0,
+        image_size=16,
+        patch_size=8,
+        embed_dim=16,
+        depth=1,
+        num_heads=2,
+        num_classes=3,
+        dropout=0.0,
+        drop_path_rate=0.0,
     ).eval()
     with torch.no_grad():
         out = vit(torch.randn(2, 3, 16, 16))
@@ -369,9 +373,7 @@ def test_model_selection_and_registry_distinguish_the_families():
 
 def test_dataset_binds_each_image_to_the_actual_encryption_key(tmp_path):
     root = _write_encrypted_dataset(tmp_path / "enc", [KEY_A, KEY_B], [0, 1])
-    ds = PrecomputedEncryptedCIFAR(
-        root, "train", keys_by_id={0: KEY_A, 1: KEY_B}, normalize=False
-    )
+    ds = PrecomputedEncryptedCIFAR(root, "train", keys_by_id={0: KEY_A, 1: KEY_B}, normalize=False)
     _, _, cond0 = ds[0]
     _, _, cond1 = ds[1]
     assert isinstance(cond0, KeyConditioning)
@@ -396,12 +398,8 @@ def test_dataset_rejects_a_key_that_does_not_match_the_manifest(tmp_path):
 
 def test_collate_preserves_per_sample_key_order_and_multiple_keys(tmp_path):
     root = _write_encrypted_dataset(tmp_path / "enc", [KEY_A, KEY_B], [0, 1])
-    ds = PrecomputedEncryptedCIFAR(
-        root, "train", keys_by_id={0: KEY_A, 1: KEY_B}, normalize=False
-    )
-    loader = DataLoader(
-        ds, batch_size=2, shuffle=False, collate_fn=collate_key_conditioned_batch
-    )
+    ds = PrecomputedEncryptedCIFAR(root, "train", keys_by_id={0: KEY_A, 1: KEY_B}, normalize=False)
+    loader = DataLoader(ds, batch_size=2, shuffle=False, collate_fn=collate_key_conditioned_batch)
     images, labels, cond = next(iter(loader))
     assert images.shape == (2, 3, 16, 16)
     assert tuple(cond.embedding.shape) == (2, 32)
@@ -440,10 +438,20 @@ def test_gradients_flow_through_key_conditioning_with_bound_key():
 class _RecordingCryptoViT(CryptoViT):
     def __init__(self):
         super().__init__(
-            image_size=16, patch_size=8, in_channels=3, num_classes=3,
-            embed_dim=16, depth=1, num_heads=2, mlp_ratio=2.0, dropout=0.0,
-            attn_dropout=0.0, drop_path_rate=0.0, hidden_dim=4,
-            key_embed_dim=32, key_contract="required",
+            image_size=16,
+            patch_size=8,
+            in_channels=3,
+            num_classes=3,
+            embed_dim=16,
+            depth=1,
+            num_heads=2,
+            mlp_ratio=2.0,
+            dropout=0.0,
+            attn_dropout=0.0,
+            drop_path_rate=0.0,
+            hidden_dim=4,
+            key_embed_dim=32,
+            key_contract="required",
         )
         self.seen = []
 
@@ -481,20 +489,12 @@ def _training_cfg():
 
 
 def test_trainer_passes_matching_key_conditioning_and_updates_key_mlp(tmp_path):
-    root = _write_encrypted_dataset(
-        tmp_path / "enc", [KEY_A, KEY_B], [0, 1, 0, 1]
-    )
-    ds = PrecomputedEncryptedCIFAR(
-        root, "train", keys_by_id={0: KEY_A, 1: KEY_B}, normalize=False
-    )
-    loader = DataLoader(
-        ds, batch_size=2, shuffle=False, collate_fn=collate_key_conditioned_batch
-    )
+    root = _write_encrypted_dataset(tmp_path / "enc", [KEY_A, KEY_B], [0, 1, 0, 1])
+    ds = PrecomputedEncryptedCIFAR(root, "train", keys_by_id={0: KEY_A, 1: KEY_B}, normalize=False)
+    loader = DataLoader(ds, batch_size=2, shuffle=False, collate_fn=collate_key_conditioned_batch)
     model = _RecordingCryptoViT()
     before = [p.detach().clone() for p in model.pos_encoding.key_mlp.parameters()]
-    Trainer(model, _training_cfg(), torch.device("cpu"), tmp_path / "exp").fit(
-        loader, loader
-    )
+    Trainer(model, _training_cfg(), torch.device("cpu"), tmp_path / "exp").fit(loader, loader)
     assert len(model.seen) == 4
     expected_rows = [
         torch.cat(
@@ -573,10 +573,7 @@ def test_correct_wrong_and_unseen_conditions_use_actual_key_identity():
     assert key_fingerprint(KEY_C) not in unseen.training_key_fingerprints
     assert not torch.allclose(correct.conditioning.embedding, wrong.conditioning.embedding)
     assert not torch.allclose(correct.conditioning.embedding, unseen.conditioning.embedding)
-    assert all(
-        isinstance(c, KeyEvaluationCondition)
-        for c in (correct, wrong, unseen)
-    )
+    assert all(isinstance(c, KeyEvaluationCondition) for c in (correct, wrong, unseen))
     assert verify_key_condition(correct, KEY_A) is correct
     assert verify_key_condition(unseen, KEY_C) is unseen
 

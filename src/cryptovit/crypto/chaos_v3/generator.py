@@ -83,6 +83,7 @@ class GeneratorDivergenceError(RuntimeError):
 # Vector field
 # ---------------------------------------------------------------------------
 
+
 def derivatives(x: float, y: float, z: float, w: float) -> tuple[float, float, float, float]:
     """Return (dx, dy, dz, dw) for one state."""
     return (
@@ -209,6 +210,7 @@ def rk4_state_and_tangent(
 # Validation helpers
 # ---------------------------------------------------------------------------
 
+
 def _require_positive_step(h: float) -> None:
     if not isinstance(h, (int, float)) or isinstance(h, bool):
         raise TypeError(f"h must be a real number, got {type(h).__name__}")
@@ -220,7 +222,9 @@ def _require_count(value: int, name: str, allow_zero: bool = True) -> None:
     if not isinstance(value, (int, np.integer)) or isinstance(value, bool):
         raise TypeError(f"{name} must be an integer, got {type(value).__name__}")
     if value < 0 or (value == 0 and not allow_zero):
-        raise ValueError(f"{name} must be {'non-negative' if allow_zero else 'positive'}, got {value}")
+        raise ValueError(
+            f"{name} must be {'non-negative' if allow_zero else 'positive'}, got {value}"
+        )
 
 
 def _check_state(state: np.ndarray, which: str = "state") -> tuple[float, float, float, float]:
@@ -239,6 +243,7 @@ def _check_state(state: np.ndarray, which: str = "state") -> tuple[float, float,
 # ---------------------------------------------------------------------------
 # Initial conditions (plan §3.3)
 # ---------------------------------------------------------------------------
+
 
 def map_ic(root_key: bytes, role: str, channel: int) -> np.ndarray:
     """Derive the initial state for one (role, channel) orbit of a key.
@@ -282,6 +287,7 @@ def map_ic(root_key: bytes, role: str, channel: int) -> np.ndarray:
 # Integration
 # ---------------------------------------------------------------------------
 
+
 def integrate_states(
     ic: np.ndarray,
     n: int,
@@ -296,8 +302,12 @@ def integrate_states(
 
     for _ in range(transient):
         x, y, z, w = _rk4_scalar(x, y, z, w, h)
-        if not (-MAX_ABS_STATE <= x <= MAX_ABS_STATE and -MAX_ABS_STATE <= y <= MAX_ABS_STATE
-                and -MAX_ABS_STATE <= z <= MAX_ABS_STATE and -MAX_ABS_STATE <= w <= MAX_ABS_STATE):
+        if not (
+            -MAX_ABS_STATE <= x <= MAX_ABS_STATE
+            and -MAX_ABS_STATE <= y <= MAX_ABS_STATE
+            and -MAX_ABS_STATE <= z <= MAX_ABS_STATE
+            and -MAX_ABS_STATE <= w <= MAX_ABS_STATE
+        ):
             raise GeneratorDivergenceError(
                 f"trajectory left the bounded region during the transient: {(x, y, z, w)}"
             )
@@ -305,8 +315,12 @@ def integrate_states(
     states = np.empty((n, 4), dtype=np.float64)
     for i in range(n):
         x, y, z, w = _rk4_scalar(x, y, z, w, h)
-        if not (-MAX_ABS_STATE <= x <= MAX_ABS_STATE and -MAX_ABS_STATE <= y <= MAX_ABS_STATE
-                and -MAX_ABS_STATE <= z <= MAX_ABS_STATE and -MAX_ABS_STATE <= w <= MAX_ABS_STATE):
+        if not (
+            -MAX_ABS_STATE <= x <= MAX_ABS_STATE
+            and -MAX_ABS_STATE <= y <= MAX_ABS_STATE
+            and -MAX_ABS_STATE <= z <= MAX_ABS_STATE
+            and -MAX_ABS_STATE <= w <= MAX_ABS_STATE
+        ):
             raise GeneratorDivergenceError(
                 f"trajectory left the bounded region at sample {i}: {(x, y, z, w)}"
             )
@@ -354,7 +368,9 @@ def integrate_many_x(
     for _ in range(transient):
         states = _rk4_batch_step(states, h)
         if float(np.max(np.abs(states))) > MAX_ABS_STATE:
-            raise GeneratorDivergenceError("a trajectory left the bounded region during the transient")
+            raise GeneratorDivergenceError(
+                "a trajectory left the bounded region during the transient"
+            )
 
     out = np.empty((states.shape[0], n), dtype=np.float64)
     for i in range(n):
@@ -423,6 +439,7 @@ def scan_boundedness(
 # Lyapunov spectrum (gate support: H1, H2, H2f, H3)
 # ---------------------------------------------------------------------------
 
+
 def lyapunov_spectrum(
     ic: np.ndarray,
     steps: int,
@@ -446,14 +463,18 @@ def lyapunov_spectrum(
     for _ in range(transient):
         state = rk4_step(state, h)
         if float(np.max(np.abs(state))) > MAX_ABS_STATE:
-            raise GeneratorDivergenceError("trajectory left the bounded region during the transient")
+            raise GeneratorDivergenceError(
+                "trajectory left the bounded region during the transient"
+            )
 
     tangent = np.eye(4, dtype=np.float64)
     accumulated = np.zeros(4, dtype=np.float64)
     for _ in range(steps):
         state, tangent = rk4_state_and_tangent(state, tangent, h)
         if float(np.max(np.abs(state))) > MAX_ABS_STATE:
-            raise GeneratorDivergenceError("trajectory left the bounded region during the spectrum run")
+            raise GeneratorDivergenceError(
+                "trajectory left the bounded region during the spectrum run"
+            )
         tangent, qr = np.linalg.qr(tangent)
         diagonal = np.diag(qr).copy()
         diagonal[np.abs(diagonal) < 1e-300] = 1e-300
@@ -466,6 +487,7 @@ def lyapunov_spectrum(
 # ---------------------------------------------------------------------------
 # Byte extraction and streams (plan §3.6)
 # ---------------------------------------------------------------------------
+
 
 def sample_to_byte(value: float) -> int:
     """Map one sample to a byte. This is the only permitted extraction rule.
@@ -527,6 +549,9 @@ def uint32_stream(
 # Convenience: the fifteen orbits of one key
 # ---------------------------------------------------------------------------
 
+
 def key_orbits(root_key: bytes) -> dict[tuple[str, int], np.ndarray]:
     """Return ``{(role, channel): initial_state}`` for the fifteen orbits of a key."""
-    return {(role, channel): map_ic(root_key, role, channel) for channel in CHANNELS for role in ROLES}
+    return {
+        (role, channel): map_ic(root_key, role, channel) for channel in CHANNELS for role in ROLES
+    }

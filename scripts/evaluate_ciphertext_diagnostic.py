@@ -38,7 +38,6 @@ from typing import Dict, List
 
 import numpy as np
 import torch
-from omegaconf import OmegaConf
 from sklearn.metrics import accuracy_score
 from torch.utils.data import DataLoader
 
@@ -58,8 +57,16 @@ from cryptovit.utils.logging_setup import setup_logging  # noqa: E402
 logger = logging.getLogger("cryptovit.diagnostics")
 
 CIFAR10_CLASSES = [
-    "airplane", "automobile", "bird", "cat", "deer",
-    "dog", "frog", "horse", "ship", "truck",
+    "airplane",
+    "automobile",
+    "bird",
+    "cat",
+    "deer",
+    "dog",
+    "frog",
+    "horse",
+    "ship",
+    "truck",
 ]
 
 # Deliberately not a training key: only used to derive a mismatched embedding.
@@ -77,7 +84,15 @@ def build_baseline(cfg, device):
         raise ValueError("Baseline class mapping does not match CIFAR-10")
 
     base_cfg = load_config()
-    for key in ("name", "image_size", "patch_size", "embed_dim", "depth", "num_heads", "num_classes"):
+    for key in (
+        "name",
+        "image_size",
+        "patch_size",
+        "embed_dim",
+        "depth",
+        "num_heads",
+        "num_classes",
+    ):
         base_cfg.model[key] = model_cfg.get(key, base_cfg.model.get(key))
     model = build_model(base_cfg).to(device)
     state = torch.load(ckpt, map_location=device, weights_only=True)
@@ -92,7 +107,16 @@ def build_cryptovit(exp_dir: Path, device):
     arch = meta["model"]
     base_cfg = load_config()
     base_cfg.model.name = "cryptovit"
-    for key in ("image_size", "patch_size", "embed_dim", "depth", "num_heads", "num_classes", "hidden_dim", "key_embed_dim"):
+    for key in (
+        "image_size",
+        "patch_size",
+        "embed_dim",
+        "depth",
+        "num_heads",
+        "num_classes",
+        "hidden_dim",
+        "key_embed_dim",
+    ):
         base_cfg.model[key] = arch[key]
     model = build_model(base_cfg).to(device)
 
@@ -107,7 +131,7 @@ def build_cryptovit(exp_dir: Path, device):
 def predict(model, loader, device, key_embedding=None) -> List[int]:
     preds: List[int] = []
     for batch in loader:
-        images, labels = batch[0], batch[1]
+        images, _labels = batch[0], batch[1]
         images = images.to(device, non_blocking=True)
         if key_embedding is not None:
             emb = key_embedding.expand(images.size(0), -1).to(device)
@@ -141,11 +165,15 @@ def main() -> None:
     labels = np.load(data_dir / args.split / "labels.npy")
     loader_plain = DataLoader(
         PrecomputedEncryptedCIFAR(data_dir, args.split, with_key=False),
-        batch_size=args.batch_size, shuffle=False, num_workers=0,
+        batch_size=args.batch_size,
+        shuffle=False,
+        num_workers=0,
     )
     loader_keyed = DataLoader(
         PrecomputedEncryptedCIFAR(data_dir, args.split, keys_by_id={0: args.key}, with_key=True),
-        batch_size=args.batch_size, shuffle=False, num_workers=0,
+        batch_size=args.batch_size,
+        shuffle=False,
+        num_workers=0,
     )
 
     results: Dict[str, Dict] = {
@@ -167,7 +195,9 @@ def main() -> None:
         "accuracy": float(accuracy_score(labels, base_preds)),
         "interprets": "Ciphertext is out-of-distribution for this model; a near-chance score is expected.",
     }
-    logger.info("Standard ViT on ciphertext: acc=%.4f", results["standard_vit_on_ciphertext"]["accuracy"])
+    logger.info(
+        "Standard ViT on ciphertext: acc=%.4f", results["standard_vit_on_ciphertext"]["accuracy"]
+    )
 
     # 2/3. CryptoViT with the correct and a mismatched key embedding.
     cryptovit, meta, cv_ckpt = build_cryptovit(exp_dir, device)
@@ -217,7 +247,9 @@ def main() -> None:
     }
     logger.info(
         "CryptoViT correct-key acc=%.4f | wrong-key acc=%.4f | agreement=%.4f",
-        correct_acc, wrong_acc, agreement,
+        correct_acc,
+        wrong_acc,
+        agreement,
     )
 
     out = exp_dir / "diagnostics.json"

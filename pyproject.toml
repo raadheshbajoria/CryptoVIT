@@ -60,6 +60,12 @@ ignore = ["E501", "B905"]
 
 [tool.ruff.lint.per-file-ignores]
 "api/main.py" = ["B008"]
+"scripts/check_decrypt_then_classify.py" = ["E402"]
+"scripts/generate_encrypted_cifar.py" = ["E402"]
+"scripts/train_controlled_improvement.py" = ["E402"]
+"scripts/train_review_baseline.py" = ["E402"]
+"scripts/evaluate_ciphertext_diagnostic.py" = ["F841"]
+"scripts/train_cryptovit.py" = ["E402"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["cryptovit", "api"]

@@ -83,9 +83,7 @@ def _provenance(model, cfg):
 def test_trainer_writes_a_run_record_and_a_checkpoint_sidecar(tmp_path):
     cfg = _cfg()
     model = build_model(cfg)
-    trainer = Trainer(
-        model, cfg, torch.device("cpu"), tmp_path, provenance=_provenance(model, cfg)
-    )
+    trainer = Trainer(model, cfg, torch.device("cpu"), tmp_path, provenance=_provenance(model, cfg))
     trainer.fit(_loader(), _loader())
 
     run_record = json.loads((tmp_path / "provenance.json").read_text(encoding="utf-8"))
@@ -107,9 +105,7 @@ def test_trainer_writes_a_run_record_and_a_checkpoint_sidecar(tmp_path):
 def test_writing_a_sidecar_does_not_change_the_checkpoint(tmp_path):
     cfg = _cfg()
     model = build_model(cfg)
-    trainer = Trainer(
-        model, cfg, torch.device("cpu"), tmp_path, provenance=_provenance(model, cfg)
-    )
+    trainer = Trainer(model, cfg, torch.device("cpu"), tmp_path, provenance=_provenance(model, cfg))
     trainer.fit(_loader(), _loader())
     checkpoint = next((tmp_path / "checkpoints").glob("*.pt"))
     before = checkpoint_sha256(checkpoint)

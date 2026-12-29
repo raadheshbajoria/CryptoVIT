@@ -103,7 +103,7 @@ class InputSpec:
     @property
     def tokens(self) -> int:
         """Patch grid squared plus one class token. Derived, never stored."""
-        return self.patch_grid ** 2 + 1
+        return self.patch_grid**2 + 1
 
     def transform_args(self) -> Dict[str, object]:
         """Keyword arguments for `build_encrypted_transform`."""
@@ -173,14 +173,10 @@ def specs_for_geometry(
     model_size: int, patch_size: int = 16, channels: int = 3
 ) -> Tuple[InputSpec, ...]:
     """Every registered specification with this geometry."""
-    return tuple(
-        spec for spec in _SPECS.values() if spec.matches(model_size, patch_size, channels)
-    )
+    return tuple(spec for spec in _SPECS.values() if spec.matches(model_size, patch_size, channels))
 
 
-def spec_for_geometry(
-    model_size: int, patch_size: int = 16, channels: int = 3
-) -> InputSpec:
+def spec_for_geometry(model_size: int, patch_size: int = 16, channels: int = 3) -> InputSpec:
     """The single registered specification with this geometry."""
     found = specs_for_geometry(model_size, patch_size, channels)
     if not found:

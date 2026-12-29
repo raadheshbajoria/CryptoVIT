@@ -56,6 +56,7 @@ def _image(shape, seed=0):
 # key_fingerprint
 # ---------------------------------------------------------------------------
 
+
 def test_key_fingerprint_is_the_first_16_hex_of_sha256():
     assert key_fingerprint(KEY) == hashlib.sha256(KEY.encode()).hexdigest()[:16]
     assert len(key_fingerprint(KEY)) == 16
@@ -74,6 +75,7 @@ def test_key_fingerprint_rejects_other_types():
 # ---------------------------------------------------------------------------
 # EncryptionStreams
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.parametrize("shape", SHAPES)
 def test_streams_encrypt_is_byte_identical_to_public_encrypt(shape):
@@ -143,6 +145,7 @@ def test_streams_do_not_change_with_repeated_use():
 # precomputed_encrypted helpers
 # ---------------------------------------------------------------------------
 
+
 def test_sha256_indices_is_stable_and_detects_change():
     a = np.arange(10, dtype=np.int64)
     assert sha256_indices(a) == sha256_indices(a.copy())
@@ -162,8 +165,7 @@ def test_split_dir_accepts_a_plain_name(tmp_path):
 
 @pytest.mark.parametrize(
     "split, expected",
-    [("train", "train"), ("val", "val"), ("test", "test"),
-     ("test_unseen_key0", "test")],
+    [("train", "train"), ("val", "val"), ("test", "test"), ("test_unseen_key0", "test")],
 )
 def test_primary_split_name(split, expected):
     assert primary_split_name(split) == expected
@@ -172,6 +174,7 @@ def test_primary_split_name(split, expected):
 # ---------------------------------------------------------------------------
 # unpack_batch and the two batch contracts of evaluate_model_batched
 # ---------------------------------------------------------------------------
+
 
 class _KeySpy(nn.Module):
     """Records the key embedding that reaches forward()."""
@@ -236,7 +239,5 @@ def test_evaluate_model_keeps_the_fixed_key_fallback():
     model = _KeySpy().eval()
     loader = DataLoader(_data(with_key=False), batch_size=4, shuffle=False)
     fixed = torch.zeros(1, 8)
-    evaluate_model_batched(
-        model, loader, torch.device("cpu"), num_classes=2, key_embedding=fixed
-    )
+    evaluate_model_batched(model, loader, torch.device("cpu"), num_classes=2, key_embedding=fixed)
     assert all(k is not None and tuple(k.shape) == (1, 8) for k in model.seen)

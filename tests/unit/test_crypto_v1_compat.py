@@ -56,7 +56,9 @@ def sha(array: np.ndarray) -> str:
 def test_golden_constants_self_consistent():
     for case in GOLDEN.values():
         image = make_image(case["shape"])
-        assert sha(image) == case["plain_sha256"], "test input no longer matches the recorded plaintext"
+        assert sha(image) == case["plain_sha256"], (
+            "test input no longer matches the recorded plaintext"
+        )
 
 
 def test_facade_v1_reproduces_original_ciphertext():

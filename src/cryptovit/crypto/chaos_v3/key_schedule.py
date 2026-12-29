@@ -48,11 +48,11 @@ PATCH_PREFIX = b"CryptoViT/v3/patch"
 
 CHANNELS: tuple[int, ...] = (0, 1, 2)
 ROLES: tuple[str, ...] = ("perm", "rule", "dnakey", "ks_row", "ks_col")
-STREAM_SAMPLES = 256      # bytes per (channel, role), plan section 4.3
-PERM_SIZE = 256           # permutation domain of P_c
-PATCH_COUNT = 36          # permutation domain of the patch shuffle
-NONCE_BYTES = 16          # plan section 4.6: HMAC output truncated to 16 bytes
-PATCH_BLOCK_WORDS = 8     # one SHA-256 block yields 8 uint32 words
+STREAM_SAMPLES = 256  # bytes per (channel, role), plan section 4.3
+PERM_SIZE = 256  # permutation domain of P_c
+PATCH_COUNT = 36  # permutation domain of the patch shuffle
+NONCE_BYTES = 16  # plan section 4.6: HMAC output truncated to 16 bytes
+PATCH_BLOCK_WORDS = 8  # one SHA-256 block yields 8 uint32 words
 
 U32_MAX = 1 << 32
 U64_MAX = 1 << 64
@@ -61,6 +61,7 @@ U64_MAX = 1 << 64
 # ---------------------------------------------------------------------------
 # Reused primitives -- single implementation lives in S0
 # ---------------------------------------------------------------------------
+
 
 def map_ic(root_key: bytes, role: str, channel: int) -> np.ndarray:
     """Initial state of one orbit (plan section 3.3).
@@ -79,6 +80,7 @@ def sample_to_byte(value: float) -> int:
 # ---------------------------------------------------------------------------
 # Validation helpers
 # ---------------------------------------------------------------------------
+
 
 def _require_key_bytes(root_key: bytes) -> bytes:
     if not isinstance(root_key, (bytes, bytearray)):
@@ -101,6 +103,7 @@ def _require_int(value: object, name: str, low: int, high: int) -> int:
 # ---------------------------------------------------------------------------
 # Canonical root key (plan section 4.3, section 5.2 rule 6)
 # ---------------------------------------------------------------------------
+
 
 def derive_root(key: str | bytes) -> bytes:
     """``K0 = SHA-256(b"CryptoViT/v3/root" || utf8(key))``.
@@ -145,6 +148,7 @@ def derive_nonce(root_key: bytes, split_id: int, index: int) -> bytes:
 # ---------------------------------------------------------------------------
 # uint32 word supplies
 # ---------------------------------------------------------------------------
+
 
 def pack_uint32_le(raw: np.ndarray) -> np.ndarray:
     """Pack bytes as little-endian uint32 words (plan section 4.3)."""
@@ -215,6 +219,7 @@ def patch_word_source(root_key: bytes, nonce: bytes) -> Iterator[int]:
 # Fisher-Yates (plan sections 4.3 and 4.6)
 # ---------------------------------------------------------------------------
 
+
 def fisher_yates(n: int, words: Iterable[int]) -> np.ndarray:
     """Descending Fisher-Yates with rejection sampling.
 
@@ -278,6 +283,7 @@ def derive_patch_permutation(
 # ---------------------------------------------------------------------------
 # Key-fixed streams (plan section 4.3)
 # ---------------------------------------------------------------------------
+
 
 def derive_streams(root_key: bytes) -> dict[int, dict[str, np.ndarray]]:
     """The fifteen raw key-fixed streams: ``S[c][role]``, 256 bytes each.
@@ -376,10 +382,7 @@ def key_material(root_key: bytes, use_cache: bool = True) -> dict[str, object]:
         material[name] = stacked
 
     tables = np.stack(
-        [
-            build_dna_table(material["rule"][c], material["dnakey"][c])
-            for c in CHANNELS
-        ]
+        [build_dna_table(material["rule"][c], material["dnakey"][c]) for c in CHANNELS]
     ).astype(np.uint8)
     tables.flags.writeable = False
     material["tab"] = tables

@@ -44,13 +44,14 @@ PATCH_GRID = 6
 PATCH_COUNT = 36
 PATCH_BYTES = 256
 CHANNELS = 3
-SEED = 0xA5         # public chain-initialisation constant, not a secret
+SEED = 0xA5  # public chain-initialisation constant, not a secret
 BYTE_DOMAIN = 256
 
 
 # ---------------------------------------------------------------------------
 # AES / Rijndael S-box (plan section 4.5)
 # ---------------------------------------------------------------------------
+
 
 def _rotl8(value: int, shift: int) -> int:
     return ((value << shift) | (value >> (8 - shift))) & 0xFF
@@ -97,6 +98,7 @@ SINV[SBOX] = np.arange(256, dtype=np.uint8)
 # Patch convention (plan section 4.7)
 # ---------------------------------------------------------------------------
 
+
 def _require_uint8(array: Any, name: str, shape: tuple[int, ...]) -> np.ndarray:
     if not isinstance(array, np.ndarray):
         raise TypeError(f"{name} must be a numpy array, got {type(array).__name__}")
@@ -139,6 +141,7 @@ def unpatchify(patches: np.ndarray) -> np.ndarray:
 # Intra-patch diffusion (plan section 4.5)
 # ---------------------------------------------------------------------------
 
+
 def _require_matrix(matrix: np.ndarray, stream: np.ndarray, name: str) -> None:
     if not isinstance(matrix, np.ndarray) or matrix.dtype != np.uint8:
         raise TypeError(f"{name} must be a uint8 numpy array")
@@ -150,7 +153,9 @@ def _require_matrix(matrix: np.ndarray, stream: np.ndarray, name: str) -> None:
         raise ValueError(f"stream must have shape {matrix.shape[-2:]}, got {stream.shape}")
 
 
-def row_pass(matrix: np.ndarray, stream: np.ndarray, sbox: np.ndarray = SBOX, seed: int = SEED) -> np.ndarray:
+def row_pass(
+    matrix: np.ndarray, stream: np.ndarray, sbox: np.ndarray = SBOX, seed: int = SEED
+) -> np.ndarray:
     """Chains left->right inside each row (plan section 4.5).
 
     ``B[r][q] = S[A[r][q]] ^ KR[r][q] ^ prev ^ (prev >> 3)``, ``prev = 0xA5`` at
@@ -166,7 +171,9 @@ def row_pass(matrix: np.ndarray, stream: np.ndarray, sbox: np.ndarray = SBOX, se
     return out
 
 
-def col_pass(matrix: np.ndarray, stream: np.ndarray, sbox: np.ndarray = SBOX, seed: int = SEED) -> np.ndarray:
+def col_pass(
+    matrix: np.ndarray, stream: np.ndarray, sbox: np.ndarray = SBOX, seed: int = SEED
+) -> np.ndarray:
     """Chains top->bottom inside each column (plan section 4.5).
 
     ``D[r][q] = S[B[r][q]] ^ KC[r][q] ^ prev ^ (prev >> 3)``, ``prev = 0xA5`` at
@@ -181,7 +188,9 @@ def col_pass(matrix: np.ndarray, stream: np.ndarray, sbox: np.ndarray = SBOX, se
     return out
 
 
-def col_unpass(matrix: np.ndarray, stream: np.ndarray, sinv: np.ndarray = SINV, seed: int = SEED) -> np.ndarray:
+def col_unpass(
+    matrix: np.ndarray, stream: np.ndarray, sinv: np.ndarray = SINV, seed: int = SEED
+) -> np.ndarray:
     """Inverse of :func:`col_pass`; ``prev`` is the ciphertext-side value.
 
     Scans in the forward direction: ``prev`` is always the previous *output*
@@ -196,7 +205,9 @@ def col_unpass(matrix: np.ndarray, stream: np.ndarray, sinv: np.ndarray = SINV, 
     return out
 
 
-def row_unpass(matrix: np.ndarray, stream: np.ndarray, sinv: np.ndarray = SINV, seed: int = SEED) -> np.ndarray:
+def row_unpass(
+    matrix: np.ndarray, stream: np.ndarray, sinv: np.ndarray = SINV, seed: int = SEED
+) -> np.ndarray:
     """Inverse of :func:`row_pass`; ``prev`` is the ciphertext-side value."""
     _require_matrix(matrix, stream, "matrix")
     out = np.empty_like(matrix)
@@ -210,6 +221,7 @@ def row_unpass(matrix: np.ndarray, stream: np.ndarray, sinv: np.ndarray = SINV, 
 # ---------------------------------------------------------------------------
 # Per-image patch shuffle (plan section 4.6)
 # ---------------------------------------------------------------------------
+
 
 def shuffle(patches: np.ndarray, permutation: np.ndarray) -> np.ndarray:
     """``out[j] = in[Q[j]]`` (plan section 4.6 semantics)."""
@@ -243,6 +255,7 @@ def invert_permutation(permutation: np.ndarray) -> np.ndarray:
 # Key material bundle
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True, eq=False)
 class StreamKey:
     """The key-fixed material of one key (plan section 4.3).
@@ -254,12 +267,12 @@ class StreamKey:
 
     key: str
     k0: bytes
-    permutation: np.ndarray   # (3, 256) int64, P_c
-    rule: np.ndarray          # (3, 256) uint8
-    dnakey: np.ndarray        # (3, 256) uint8
-    ks_row: np.ndarray        # (3, 256) uint8
-    ks_col: np.ndarray        # (3, 256) uint8
-    tab: np.ndarray           # (3, 256, 256) uint8, TAB_c[b, u]
+    permutation: np.ndarray  # (3, 256) int64, P_c
+    rule: np.ndarray  # (3, 256) uint8
+    dnakey: np.ndarray  # (3, 256) uint8
+    ks_row: np.ndarray  # (3, 256) uint8
+    ks_col: np.ndarray  # (3, 256) uint8
+    tab: np.ndarray  # (3, 256, 256) uint8, TAB_c[b, u]
     streams: dict[int, dict[str, np.ndarray]]
 
     @classmethod
@@ -333,8 +346,8 @@ def encrypt(
 
     transformed = np.empty_like(patches)
     for c in range(CHANNELS):
-        block = patches[:, :, c]                                  # (36, 256)
-        gathered = block[:, stream_key.permutation[c]]            # v[u] = X[P_c[u]]
+        block = patches[:, :, c]  # (36, 256)
+        gathered = block[:, stream_key.permutation[c]]  # v[u] = X[P_c[u]]
         substituted = _substitute(gathered, stream_key.tab[c])
         grid = substituted.reshape(PATCH_COUNT, PATCH_SIZE, PATCH_SIZE)
         rows = row_pass(grid, stream_key.ks_row[c].reshape(PATCH_SIZE, PATCH_SIZE))
@@ -363,7 +376,7 @@ def decrypt(
         cols = col_unpass(block, stream_key.ks_col[c].reshape(PATCH_SIZE, PATCH_SIZE))
         rows = row_unpass(cols, stream_key.ks_row[c].reshape(PATCH_SIZE, PATCH_SIZE))
         substituted = rows.reshape(PATCH_COUNT, PATCH_BYTES)
-        values = _substitute(substituted, stream_key.tab[c])       # involution
+        values = _substitute(substituted, stream_key.tab[c])  # involution
         plain[:, :, c] = values[:, stream_key.permutation_inverse(c)]
     return plain
 
@@ -371,6 +384,7 @@ def decrypt(
 # ---------------------------------------------------------------------------
 # Image-level entry points
 # ---------------------------------------------------------------------------
+
 
 def _resolve_bundle(key: str | bytes, stream_key: StreamKey | None) -> StreamKey:
     """Return the bundle for ``key``, rejecting a bundle from another key.
@@ -384,9 +398,7 @@ def _resolve_bundle(key: str | bytes, stream_key: StreamKey | None) -> StreamKey
     if stream_key is None:
         return StreamKey.for_key(key)
     if not isinstance(stream_key, StreamKey):
-        raise TypeError(
-            f"stream_key must be a StreamKey, got {type(stream_key).__name__}"
-        )
+        raise TypeError(f"stream_key must be a StreamKey, got {type(stream_key).__name__}")
     if stream_key.k0 != ks.derive_root(key):
         raise ValueError(
             "stream_key bundle does not match the supplied key: "

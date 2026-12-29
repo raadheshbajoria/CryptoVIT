@@ -66,22 +66,31 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from cryptovit.crypto.streams import EncryptionStreams, key_fingerprint
-from cryptovit.encryption import encrypt
 from cryptovit.datasets.precomputed_encrypted import sha256_indices
+from cryptovit.encryption import encrypt
 from cryptovit.utils.logging_setup import setup_logging
 from cryptovit.utils.seed import set_seed
 
 logger = logging.getLogger("cryptovit.generate_encrypted")
 
 CIFAR10_CLASSES = [
-    "airplane", "automobile", "bird", "cat", "deer",
-    "dog", "frog", "horse", "ship", "truck",
+    "airplane",
+    "automobile",
+    "bird",
+    "cat",
+    "deer",
+    "dog",
+    "frog",
+    "horse",
+    "ship",
+    "truck",
 ]
 
 
 # ---------------------------------------------------------------------------
 # Splits
 # ---------------------------------------------------------------------------
+
 
 def build_stratified_split(
     targets: Sequence[int],
@@ -102,12 +111,8 @@ def build_stratified_split(
         rng.shuffle(class_indices)
         n_class_train = round(train_size * len(class_indices) / n_total)
         n_class_val = round(val_size * len(class_indices) / n_total)
-        train_indices.extend(
-            class_indices[:n_class_train].tolist()
-        )
-        val_indices.extend(
-            class_indices[n_class_train:n_class_train + n_class_val].tolist()
-        )
+        train_indices.extend(class_indices[:n_class_train].tolist())
+        val_indices.extend(class_indices[n_class_train : n_class_train + n_class_val].tolist())
     train_indices_arr = np.asarray(train_indices, dtype=np.int64)
     val_indices_arr = np.asarray(val_indices, dtype=np.int64)
     rng.shuffle(train_indices_arr)
@@ -135,15 +140,14 @@ def resolve_split_indices(
         if set(train_idx.tolist()) & set(val_idx.tolist()):
             raise ValueError("Saved split indices overlap")
         return train_idx, val_idx, f"saved:{path.relative_to(PROJECT_ROOT).as_posix()}"
-    train_idx, val_idx = build_stratified_split(
-        cifar_targets, train_samples, val_samples, seed
-    )
+    train_idx, val_idx = build_stratified_split(cifar_targets, train_samples, val_samples, seed)
     return train_idx, val_idx, "regenerated"
 
 
 # ---------------------------------------------------------------------------
 # Encryption
 # ---------------------------------------------------------------------------
+
 
 def resized_plaintext(image: Image.Image, image_size: int) -> np.ndarray:
     """Deterministic RGB resize to the model input resolution (uint8 HWC)."""
@@ -180,9 +184,7 @@ def encrypt_split(
     shape = (image_size, image_size, 3)
     streams = [EncryptionStreams(k, shape, transient_steps) for k in keys]
 
-    images = np.lib.format.open_memmap(
-        images_path, mode="w+", dtype=np.uint8, shape=(n, *shape)
-    )
+    images = np.lib.format.open_memmap(images_path, mode="w+", dtype=np.uint8, shape=(n, *shape))
     labels = np.empty(n, dtype=np.int64)
     key_ids = np.empty(n, dtype=np.int16)
 
@@ -212,6 +214,7 @@ def encrypt_split(
 # Verification
 # ---------------------------------------------------------------------------
 
+
 def verify_split(
     directory: Path,
     plaintext: Sequence[Image.Image],
@@ -230,9 +233,7 @@ def verify_split(
     checks = sorted({0, n // 2, n - 1, n // 3, (2 * n) // 3})[:n_checks]
     results = []
     for position in checks:
-        plain = resized_plaintext(
-            plaintext_index(plaintext, int(sources[position])), image_size
-        )
+        plain = resized_plaintext(plaintext_index(plaintext, int(sources[position])), image_size)
         cipher = np.asarray(images[position])
         restored = decrypt(cipher, keys[int(key_ids[position])])
         results.append(
@@ -245,9 +246,7 @@ def verify_split(
         )
     # Independent check that the cached-stream path equals the public API.
     position = checks[0]
-    plain = resized_plaintext(
-        plaintext_index(plaintext, int(sources[position])), image_size
-    )
+    plain = resized_plaintext(plaintext_index(plaintext, int(sources[position])), image_size)
     api_cipher, _ = encrypt(plain, keys[int(key_ids[position])])
     api_exact = bool(np.array_equal(api_cipher, np.asarray(images[position])))
     return {"sample_roundtrips": results, "matches_public_encrypt": api_exact}
@@ -257,22 +256,34 @@ def verify_split(
 # Main
 # ---------------------------------------------------------------------------
 
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", required=True)
-    parser.add_argument("--key", action="append", default=[],
-                        help="Encryption key. Repeat for a multi-key dataset.")
-    parser.add_argument("--extra-test-key", action="append", default=[],
-                        help="Held-out key: writes test_unseen_key<k>/ directories.")
+    parser.add_argument(
+        "--key", action="append", default=[], help="Encryption key. Repeat for a multi-key dataset."
+    )
+    parser.add_argument(
+        "--extra-test-key",
+        action="append",
+        default=[],
+        help="Held-out key: writes test_unseen_key<k>/ directories.",
+    )
     parser.add_argument("--image-size", type=int, default=96)
     parser.add_argument("--transient-steps", type=int, default=1000)
     parser.add_argument("--train-samples", type=int, default=45_000)
     parser.add_argument("--val-samples", type=int, default=5_000)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--split-indices",
-                        default="experiments/standard_vit_cifar10_improvement_20261024/split_indices.npz")
-    parser.add_argument("--limit", type=int, default=None,
-                        help="Encrypt only the first N samples per split (smoke tests).")
+    parser.add_argument(
+        "--split-indices",
+        default="experiments/standard_vit_cifar10_improvement_20261024/split_indices.npz",
+    )
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Encrypt only the first N samples per split (smoke tests).",
+    )
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--no-verify", action="store_true")
     args = parser.parse_args()
@@ -327,7 +338,11 @@ def main() -> None:
 
     logger.info(
         "Splits | train=%d val=%d test=%d | source=%s | keys=%d",
-        len(train_idx), len(val_idx), len(test_idx), split_source, len(_KEYS),
+        len(train_idx),
+        len(val_idx),
+        len(test_idx),
+        split_source,
+        len(_KEYS),
     )
 
     resolved: Dict[str, Dict[str, str]] = {}
@@ -386,9 +401,7 @@ def main() -> None:
             verification[split_name] = verify_split(
                 root / split_name, train_dataset, args.image_size, _KEYS
             )
-        verification["test"] = verify_split(
-            root / "test", test_dataset, args.image_size, _KEYS
-        )
+        verification["test"] = verify_split(root / "test", test_dataset, args.image_size, _KEYS)
         for order, extra_key in enumerate(args.extra_test_key):
             split_name = f"test_unseen_key{order}"
             verification[split_name] = verify_split(
@@ -400,7 +413,7 @@ def main() -> None:
         "classes": CIFAR10_CLASSES,
         "image_size": args.image_size,
         "ciphertext_geometry": "encrypted after deterministic plaintext resize; "
-                               "no post-encryption interpolation",
+        "no post-encryption interpolation",
         "encryption": {
             "system": "hyperchaotic_4d",
             "transient_steps": args.transient_steps,

@@ -16,12 +16,12 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
+from cryptovit.crypto.streams import EncryptionStreams, key_fingerprint
 from cryptovit.datasets.precomputed_encrypted import (
     PrecomputedEncryptedCIFAR,
     key_embedding_ring,
     load_manifest,
 )
-from cryptovit.crypto.streams import EncryptionStreams, key_fingerprint
 from cryptovit.encryption import decrypt, encrypt
 from cryptovit.models.key_conditioning import (
     KeyConditioning,
@@ -47,7 +47,6 @@ def _write_split(root: Path, name: str, n: int, key_ids: np.ndarray, offset: int
 @pytest.fixture()
 def synthetic_root(tmp_path: Path) -> Path:
     root = tmp_path / "enc"
-    keys = [KEY_A, KEY_B]
     _write_split(root, "train", 6, np.array([0, 1, 0, 1, 0, 1], dtype=np.int16))
     _write_split(root, "val", 4, np.array([0, 0, 1, 1], dtype=np.int16), offset=100)
     _write_split(root, "test", 2, np.array([0, 0], dtype=np.int16), offset=200)
@@ -84,9 +83,7 @@ def test_missing_manifest_raises(tmp_path):
 
 
 def test_image_label_alignment(synthetic_root):
-    ds = PrecomputedEncryptedCIFAR(
-        synthetic_root, "train", keys_by_id={0: KEY_A, 1: KEY_B}
-    )
+    ds = PrecomputedEncryptedCIFAR(synthetic_root, "train", keys_by_id={0: KEY_A, 1: KEY_B})
     stored = np.load(synthetic_root / "train" / "images.npy")
     labels = np.load(synthetic_root / "train" / "labels.npy")
     image, label, _ = ds[3]
@@ -99,9 +96,7 @@ def test_image_label_alignment(synthetic_root):
 
 
 def test_key_embedding_matches_sample_key(synthetic_root):
-    ds = PrecomputedEncryptedCIFAR(
-        synthetic_root, "train", keys_by_id={0: KEY_A, 1: KEY_B}
-    )
+    ds = PrecomputedEncryptedCIFAR(synthetic_root, "train", keys_by_id={0: KEY_A, 1: KEY_B})
     _, _, emb0 = ds[0]
     _, _, emb1 = ds[1]
     assert isinstance(emb0, KeyConditioning)
@@ -154,6 +149,7 @@ def test_key_embedding_ring_requires_a_key():
 # ---------------------------------------------------------------------------
 # Encryption fast path
 # ---------------------------------------------------------------------------
+
 
 def test_streams_are_byte_identical_to_public_encrypt():
     rng = np.random.default_rng(0)

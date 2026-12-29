@@ -24,13 +24,13 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
-import torch.nn as nn
 from omegaconf import DictConfig, OmegaConf
-from torch.utils.data import DataLoader, Subset, random_split
+from torch.utils.data import DataLoader, Subset
 
 # Ensure src is in python path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -89,7 +89,7 @@ def create_subset_dataloaders(
         n_class_train = round(train_size * len(class_indices) / n_total)
         n_class_val = round(val_size * len(class_indices) / n_total)
         train_indices.extend(class_indices[:n_class_train].tolist())
-        val_indices.extend(class_indices[n_class_train:n_class_train + n_class_val].tolist())
+        val_indices.extend(class_indices[n_class_train : n_class_train + n_class_val].tolist())
     train_indices = np.asarray(train_indices, dtype=np.int64)
     val_indices = np.asarray(val_indices, dtype=np.int64)
     rng.shuffle(train_indices)
@@ -179,8 +179,11 @@ def plot_confusion_matrix(cm: List[List[int]], class_names: List[str], save_path
     for i in range(len(class_names)):
         for j in range(len(class_names)):
             ax.text(
-                j, i, f"{norm_cm[i, j]:.2f}",
-                ha="center", va="center",
+                j,
+                i,
+                f"{norm_cm[i, j]:.2f}",
+                ha="center",
+                va="center",
                 color="white" if norm_cm[i, j] > 0.5 else "black",
                 fontsize=8,
             )
@@ -195,11 +198,17 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=30, help="Maximum training epochs")
     parser.add_argument("--batch-size", type=int, default=64, help="Batch size")
     parser.add_argument("--image-size", type=int, default=96, help="Image resolution (96x96)")
-    parser.add_argument("--train-samples", type=int, default=45000, help="Number of training samples")
-    parser.add_argument("--val-samples", type=int, default=5000, help="Number of validation samples")
+    parser.add_argument(
+        "--train-samples", type=int, default=45000, help="Number of training samples"
+    )
+    parser.add_argument(
+        "--val-samples", type=int, default=5000, help="Number of validation samples"
+    )
     parser.add_argument("--seed", type=int, default=42, help="Random seed")
     parser.add_argument("--lr", type=float, default=3e-4, help="Learning rate")
-    parser.add_argument("--output-dir", default=None, help="Output directory relative to repository root")
+    parser.add_argument(
+        "--output-dir", default=None, help="Output directory relative to repository root"
+    )
     args = parser.parse_args()
 
     # Load base configuration and override for vit_tiny review run
@@ -236,14 +245,31 @@ def main() -> None:
     logger.info("=" * 65)
     logger.info("CryptoViT - Monday Review Baseline Training Run")
     logger.info("Output directory : %s", exp_dir)
-    logger.info("Model            : %s (embed_dim=%d, depth=%d, heads=%d)",
-                cfg.model.name, cfg.model.embed_dim, cfg.model.depth, cfg.model.num_heads)
-    logger.info("Image size       : %d x %d (patch_size=%d)",
-                cfg.model.image_size, cfg.model.image_size, cfg.model.patch_size)
-    logger.info("Dataset subset   : train=%d, val=%d (seed=%d)",
-                args.train_samples, args.val_samples, args.seed)
-    logger.info("Epochs           : %d, Batch size: %d, LR: %e",
-                cfg.training.epochs, cfg.training.batch_size, cfg.training.learning_rate)
+    logger.info(
+        "Model            : %s (embed_dim=%d, depth=%d, heads=%d)",
+        cfg.model.name,
+        cfg.model.embed_dim,
+        cfg.model.depth,
+        cfg.model.num_heads,
+    )
+    logger.info(
+        "Image size       : %d x %d (patch_size=%d)",
+        cfg.model.image_size,
+        cfg.model.image_size,
+        cfg.model.patch_size,
+    )
+    logger.info(
+        "Dataset subset   : train=%d, val=%d (seed=%d)",
+        args.train_samples,
+        args.val_samples,
+        args.seed,
+    )
+    logger.info(
+        "Epochs           : %d, Batch size: %d, LR: %e",
+        cfg.training.epochs,
+        cfg.training.batch_size,
+        cfg.training.learning_rate,
+    )
     logger.info("=" * 65)
 
     set_seed(cfg.project.seed)
@@ -261,8 +287,12 @@ def main() -> None:
         seed=cfg.project.seed,
     )
     class_names = get_class_names(cfg.dataset.name)
-    logger.info("DataLoaders ready: Train batches=%d, Val batches=%d, Test batches=%d",
-                len(train_loader), len(val_loader), len(test_loader))
+    logger.info(
+        "DataLoaders ready: Train batches=%d, Val batches=%d, Test batches=%d",
+        len(train_loader),
+        len(val_loader),
+        len(test_loader),
+    )
 
     # Build standard ViT model
     logger.info("Constructing standard VisionTransformer...")
@@ -309,8 +339,12 @@ def main() -> None:
     test_metrics["model_name"] = cfg.model.name
     test_metrics["dataset_name"] = cfg.dataset.name
     test_metrics["best_checkpoint"] = best_ckpt_path.relative_to(PROJECT_ROOT).as_posix()
-    test_metrics["best_epoch"] = int(max(range(len(history["val_acc"])), key=history["val_acc"].__getitem__) + 1)
-    test_metrics["selection"] = "highest validation accuracy; official test evaluated once after selection"
+    test_metrics["best_epoch"] = int(
+        max(range(len(history["val_acc"])), key=history["val_acc"].__getitem__) + 1
+    )
+    test_metrics["selection"] = (
+        "highest validation accuracy; official test evaluated once after selection"
+    )
 
     metrics_file = exp_dir / "test_metrics.json"
     with open(metrics_file, "w") as f:
@@ -337,11 +371,24 @@ def main() -> None:
         "history": history,
         "test_metrics": {k: v for k, v in test_metrics.items() if k != "confusion_matrix"},
         "config": OmegaConf.to_container(cfg, resolve=True),
-        "split_sizes": {"train": len(train_idx), "validation": len(val_idx), "official_test": len(test_loader.dataset)},
+        "split_sizes": {
+            "train": len(train_idx),
+            "validation": len(val_idx),
+            "official_test": len(test_loader.dataset),
+        },
         "split_class_counts": {
-            "train": {name: int(np.sum(np.asarray(train_loader.dataset.dataset.targets)[train_idx] == i)) for i, name in enumerate(class_names)},
-            "validation": {name: int(np.sum(np.asarray(val_loader.dataset.dataset.targets)[val_idx] == i)) for i, name in enumerate(class_names)},
-            "official_test": {name: int(np.sum(np.asarray(test_loader.dataset.targets) == i)) for i, name in enumerate(class_names)},
+            "train": {
+                name: int(np.sum(np.asarray(train_loader.dataset.dataset.targets)[train_idx] == i))
+                for i, name in enumerate(class_names)
+            },
+            "validation": {
+                name: int(np.sum(np.asarray(val_loader.dataset.dataset.targets)[val_idx] == i))
+                for i, name in enumerate(class_names)
+            },
+            "official_test": {
+                name: int(np.sum(np.asarray(test_loader.dataset.targets) == i))
+                for i, name in enumerate(class_names)
+            },
         },
         "preprocessing": "RGB CIFAR-10 resized to 96x96; train random crop (padding 4) and horizontal flip; validation/test deterministic resize; ToTensor and CIFAR-10 channel normalization.",
         "optimizer": "AdamW",
@@ -395,8 +442,12 @@ def main() -> None:
             _ = eval_model(latency_input)
         if device.type == "cuda":
             torch.cuda.synchronize(device)
-    test_metrics["single_image_model_latency_ms"] = (time.perf_counter() - latency_start) * 1000 / latency_trials
-    test_metrics["latency_protocol"] = "batch size 1, 20 warmups then 100 synchronized forward passes, preprocessing excluded"
+    test_metrics["single_image_model_latency_ms"] = (
+        (time.perf_counter() - latency_start) * 1000 / latency_trials
+    )
+    test_metrics["latency_protocol"] = (
+        "batch size 1, 20 warmups then 100 synchronized forward passes, preprocessing excluded"
+    )
     with open(metrics_file, "w") as f:
         json.dump(test_metrics, f, indent=2)
     env_info["test_metrics"] = {k: v for k, v in test_metrics.items() if k != "confusion_matrix"}
@@ -411,4 +462,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
