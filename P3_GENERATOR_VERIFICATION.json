@@ -1,0 +1,450 @@
+{
+  "script": "scripts/verify_generator.py",
+  "mode": "full",
+  "selected_gates": [
+    "H2",
+    "H1",
+    "H3",
+    "H4a",
+    "H4b",
+    "H5",
+    "H6"
+  ],
+  "system": {
+    "equations": [
+      "dx = a*(y - x) + w",
+      "dy = c*x - y - x*z",
+      "dz = x*y - b*z",
+      "dw = -y*z + d*w"
+    ],
+    "parameters": {
+      "a": 10.0,
+      "b": 2.6666666666666665,
+      "c": 28.0,
+      "d": -1.0
+    },
+    "h": 0.005,
+    "transient": 2000,
+    "divergence": -14.666666666666666,
+    "extraction_rule": "floor((abs(x) % 1.0) * 2**24) & 0xFF"
+  },
+  "environment": {
+    "python": "3.11.9",
+    "numpy": "2.4.6",
+    "platform": "Windows-10-10.0.26300-SP0"
+  },
+  "gates": [
+    {
+      "gate": "H2",
+      "pass": true,
+      "detail": {
+        "rows": [
+          {
+            "key": "CV-P3-H1A",
+            "sum": -14.666659949662764,
+            "rel_error": 4.579775388015926e-07
+          },
+          {
+            "key": "CV-P3-H1B",
+            "sum": -14.666659794814223,
+            "rel_error": 4.685353938766406e-07
+          },
+          {
+            "key": "CV-P3-H1C",
+            "sum": -14.666659769853947,
+            "rel_error": 4.702372308510147e-07
+          }
+        ],
+        "divergence": -14.666666666666666,
+        "rel_tol": 0.01
+      }
+    },
+    {
+      "gate": "H1",
+      "pass": true,
+      "detail": {
+        "rows": [
+          {
+            "key": "CV-P3-H1A",
+            "spectrum": [
+              0.34965601840426286,
+              0.16267223040709286,
+              -0.0001443010631918463,
+              -15.17884385136718
+            ],
+            "sum": -14.666659903619015
+          },
+          {
+            "key": "CV-P3-H1B",
+            "spectrum": [
+              0.3513508836961261,
+              0.16817737361398385,
+              -0.002643092393570727,
+              -15.183545049582502
+            ],
+            "sum": -14.666659884665963
+          },
+          {
+            "key": "CV-P3-H1C",
+            "spectrum": [
+              0.3531364878218309,
+              0.1667787512959322,
+              -0.0015003526523195815,
+              -15.185074763535713
+            ],
+            "sum": -14.66665987707027
+          }
+        ],
+        "min_lambda1": 0.34965601840426286,
+        "min_lambda2": 0.16267223040709286,
+        "thresholds": {
+          "lambda1": 0.1,
+          "lambda2": 0.02
+        },
+        "plan_bands": {
+          "lambda1": [
+            0.347,
+            0.373
+          ],
+          "lambda2": [
+            0.142,
+            0.174
+          ],
+          "lambda3": [
+            -0.02,
+            0.02
+          ],
+          "lambda4": [
+            -15.28,
+            -15.08
+          ]
+        },
+        "threshold_criteria_met": true,
+        "plan_bands_met": true,
+        "lorenz3_control": {
+          "spectrum": [
+            0.9175970683660782,
+            0.05256603120122112,
+            -14.670736508184111
+          ],
+          "published": [
+            0.906,
+            0.0,
+            -14.57
+          ],
+          "pass": true
+        }
+      }
+    },
+    {
+      "gate": "H3",
+      "pass": true,
+      "detail": {
+        "lambda1_h": [
+          0.37045164621505045,
+          0.3617811213757729,
+          0.3761254789634956
+        ],
+        "lambda1_h_half": [
+          0.36062625842778384,
+          0.36310585915326676,
+          0.361000567908701
+        ],
+        "mean_h": 0.36945274885143964,
+        "mean_h_half": 0.36157756182991724,
+        "step_rel_diff": 0.021315816558422972,
+        "ic_spread": 0.03882595983469236,
+        "thresholds": {
+          "step_rel": 0.08,
+          "ic_spread": 0.15
+        }
+      }
+    },
+    {
+      "gate": "H4a",
+      "pass": true,
+      "detail": {
+        "count": 512,
+        "escapes": 0,
+        "worst_abs": 194.5611731918871,
+        "steps": 500000,
+        "max_abs_limit": 1000.0,
+        "seed": 20261122
+      }
+    },
+    {
+      "gate": "H4b",
+      "pass": true,
+      "detail": {
+        "count": 10000,
+        "escapes": 0,
+        "worst_abs": 197.71367959297484,
+        "steps": 50000,
+        "max_abs_limit": 1000.0,
+        "seed": 20261123
+      }
+    },
+    {
+      "gate": "H5",
+      "pass": true,
+      "detail": {
+        "design": {
+          "per_key_sample_bytes": 100000,
+          "keys": 10,
+          "statistic": "Pearson chi-square, df 255",
+          "multiplicity": "Holm-Bonferroni step-down",
+          "fwer_alpha": 0.05,
+          "aggregate_test": "Fisher combined, chi2 df 2k",
+          "aggregate_alpha": 0.01,
+          "max_holm_rejections_allowed": 1,
+          "decision": "fail iff (A) a key misses a byte value, or (B) >=2 Holm rejections, or (C) Fisher p < aggregate_alpha"
+        },
+        "per_key": [
+          {
+            "key": "CV-P3-H5-00",
+            "n_bytes": 100000,
+            "chi2": 317.72672,
+            "p_value": 0.004570122495426925,
+            "approved_threshold": 293.0,
+            "meets_approved_threshold": false,
+            "distinct_values": 256,
+            "missing_values": 0,
+            "holm_threshold": 0.005,
+            "holm_rejected": true
+          },
+          {
+            "key": "CV-P3-H5-01",
+            "n_bytes": 100000,
+            "chi2": 275.31264,
+            "p_value": 0.18247779828380342,
+            "approved_threshold": 293.0,
+            "meets_approved_threshold": true,
+            "distinct_values": 256,
+            "missing_values": 0,
+            "holm_threshold": 0.00625,
+            "holm_rejected": false
+          },
+          {
+            "key": "CV-P3-H5-02",
+            "n_bytes": 100000,
+            "chi2": 261.39135999999996,
+            "p_value": 0.3782239885219385,
+            "approved_threshold": 293.0,
+            "meets_approved_threshold": true,
+            "distinct_values": 256,
+            "missing_values": 0,
+            "holm_threshold": 0.01,
+            "holm_rejected": false
+          },
+          {
+            "key": "CV-P3-H5-03",
+            "n_bytes": 100000,
+            "chi2": 262.29247999999995,
+            "p_value": 0.36341518987711796,
+            "approved_threshold": 293.0,
+            "meets_approved_threshold": true,
+            "distinct_values": 256,
+            "missing_values": 0,
+            "holm_threshold": 0.008333333333333333,
+            "holm_rejected": false
+          },
+          {
+            "key": "CV-P3-H5-04",
+            "n_bytes": 100000,
+            "chi2": 279.71072000000004,
+            "p_value": 0.1378495985230838,
+            "approved_threshold": 293.0,
+            "meets_approved_threshold": true,
+            "distinct_values": 256,
+            "missing_values": 0,
+            "holm_threshold": 0.005555555555555556,
+            "holm_rejected": false
+          },
+          {
+            "key": "CV-P3-H5-05",
+            "n_bytes": 100000,
+            "chi2": 260.11648,
+            "p_value": 0.3995389015215586,
+            "approved_threshold": 293.0,
+            "meets_approved_threshold": true,
+            "distinct_values": 256,
+            "missing_values": 0,
+            "holm_threshold": 0.0125,
+            "holm_rejected": false
+          },
+          {
+            "key": "CV-P3-H5-06",
+            "n_bytes": 100000,
+            "chi2": 208.32768,
+            "p_value": 0.9853052885057224,
+            "approved_threshold": 293.0,
+            "meets_approved_threshold": true,
+            "distinct_values": 256,
+            "missing_values": 0,
+            "holm_threshold": 0.05,
+            "holm_rejected": false
+          },
+          {
+            "key": "CV-P3-H5-07",
+            "n_bytes": 100000,
+            "chi2": 242.71359999999999,
+            "p_value": 0.6996508508406785,
+            "approved_threshold": 293.0,
+            "meets_approved_threshold": true,
+            "distinct_values": 256,
+            "missing_values": 0,
+            "holm_threshold": 0.025,
+            "holm_rejected": false
+          },
+          {
+            "key": "CV-P3-H5-08",
+            "n_bytes": 100000,
+            "chi2": 248.6528,
+            "p_value": 0.6001894228830715,
+            "approved_threshold": 293.0,
+            "meets_approved_threshold": true,
+            "distinct_values": 256,
+            "missing_values": 0,
+            "holm_threshold": 0.016666666666666666,
+            "holm_rejected": false
+          },
+          {
+            "key": "CV-P3-H5-09",
+            "n_bytes": 100000,
+            "chi2": 265.64096,
+            "p_value": 0.3105770534888643,
+            "approved_threshold": 293.0,
+            "meets_approved_threshold": true,
+            "distinct_values": 256,
+            "missing_values": 0,
+            "holm_threshold": 0.0071428571428571435,
+            "holm_rejected": false
+          }
+        ],
+        "holm_stepdown": [
+          {
+            "rank": 1,
+            "key": "CV-P3-H5-00",
+            "p_value": 0.004570122495426925,
+            "threshold": 0.005,
+            "rejected": true
+          },
+          {
+            "rank": 2,
+            "key": "CV-P3-H5-04",
+            "p_value": 0.1378495985230838,
+            "threshold": 0.005555555555555556,
+            "rejected": false
+          },
+          {
+            "rank": 3,
+            "key": "CV-P3-H5-01",
+            "p_value": 0.18247779828380342,
+            "threshold": 0.00625,
+            "rejected": false
+          },
+          {
+            "rank": 4,
+            "key": "CV-P3-H5-09",
+            "p_value": 0.3105770534888643,
+            "threshold": 0.0071428571428571435,
+            "rejected": false
+          },
+          {
+            "rank": 5,
+            "key": "CV-P3-H5-03",
+            "p_value": 0.36341518987711796,
+            "threshold": 0.008333333333333333,
+            "rejected": false
+          },
+          {
+            "rank": 6,
+            "key": "CV-P3-H5-02",
+            "p_value": 0.3782239885219385,
+            "threshold": 0.01,
+            "rejected": false
+          },
+          {
+            "rank": 7,
+            "key": "CV-P3-H5-05",
+            "p_value": 0.3995389015215586,
+            "threshold": 0.0125,
+            "rejected": false
+          },
+          {
+            "rank": 8,
+            "key": "CV-P3-H5-08",
+            "p_value": 0.6001894228830715,
+            "threshold": 0.016666666666666666,
+            "rejected": false
+          },
+          {
+            "rank": 9,
+            "key": "CV-P3-H5-07",
+            "p_value": 0.6996508508406785,
+            "threshold": 0.025,
+            "rejected": false
+          },
+          {
+            "rank": 10,
+            "key": "CV-P3-H5-06",
+            "p_value": 0.9853052885057224,
+            "threshold": 0.05,
+            "rejected": false
+          }
+        ],
+        "holm_rejection_count": 1,
+        "holm_diagnostic_flags": [
+          "CV-P3-H5-00"
+        ],
+        "keys_exceeding_approved_293": [
+          "CV-P3-H5-00"
+        ],
+        "fisher": {
+          "statistic": 28.04933414769738,
+          "df": 20,
+          "p_value": 0.10823666188934362,
+          "alpha": 0.01
+        },
+        "criteria": {
+          "structural_no_missing_values": true,
+          "multiplicity_within_limit": true,
+          "aggregate_not_significant": true,
+          "supplementary_pooled_ok": true
+        },
+        "supplementary_pooled": {
+          "note": "additional evidence only; pooling can hide a key-specific defect",
+          "n_bytes": 1000000,
+          "chi2": 236.517376,
+          "chi2_limit": 293.0,
+          "df": 255,
+          "distinct_values": 256
+        },
+        "equality_expected": 0.00390625,
+        "equality_limit": 0.004159504036220977,
+        "equality_z_crit": 4.06,
+        "worst_lag": {
+          "lag": 2,
+          "equality": 0.004122008244016488,
+          "z": 3.4588924377205386
+        },
+        "repeat_offenders": []
+      }
+    },
+    {
+      "gate": "H6",
+      "pass": true,
+      "detail": {
+        "keys": 30,
+        "pairs": 435,
+        "samples_per_key": 100000,
+        "mean_abs_r": 0.02586770192566112,
+        "max_abs_r": 0.09139402540857107,
+        "mean_limit": 0.1,
+        "note": "max is reported, not gated: a max over autocorrelated pairs is a multiple-comparison statistic"
+      }
+    }
+  ],
+  "all_pass": true,
+  "elapsed_seconds": 331.71
+}
