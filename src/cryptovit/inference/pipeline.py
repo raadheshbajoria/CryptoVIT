@@ -5,7 +5,7 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
@@ -13,9 +13,27 @@ import torch.nn as nn
 from omegaconf import DictConfig
 from PIL import Image
 
-from cryptovit.encryption import encrypt
+from cryptovit.crypto import encrypt_image as facade_encrypt_image
+from cryptovit.crypto.base import get_scheme
+from cryptovit.crypto.facade import CipherText
+from cryptovit.crypto.streams import key_fingerprint as stream_key_fingerprint
 
 logger = logging.getLogger(__name__)
+
+PRIVACY_MODES = ("ciphertext_only", "server_encrypts")
+
+
+class PrivacyModeError(ValueError):
+    """An operation is not allowed under the service's privacy mode."""
+
+
+class VariantError(ValueError):
+    """The requested model variant is unknown or not an encrypted-image model."""
+
+
+class VariantUnavailableError(KeyError):
+    """A known model variant is not loaded (usually a missing checkpoint)."""
+
 
 VARIANT_INFO: Dict[str, Dict] = {
     "A": {"label": "Plain ViT (plaintext image)", "encrypted": False},
@@ -58,9 +76,7 @@ def build_variant_model(name: str, cfg: DictConfig) -> nn.Module:
         return VisionTransformer(**common)
     if name == "C":
         return VisionTransformer(**common, patch_embedding_cls=CryptoPatchEmbedding)
-    return CryptoViT(
-        **common, hidden_dim=64, key_embed_dim=256, key_contract="required"
-    )
+    return CryptoViT(**common, hidden_dim=64, key_embed_dim=256, key_contract="required")
 
 
 def find_best_checkpoint(checkpoint_dir: Path) -> Optional[Path]:
@@ -95,24 +111,60 @@ class ClassifierService:
         ablation_dir: Path,
         train_key: str,
         preferred_variant: str = "D",
+        privacy_mode: str = "ciphertext_only",
     ):
+        if privacy_mode not in PRIVACY_MODES:
+            raise ValueError(f"privacy_mode must be one of {PRIVACY_MODES}; got {privacy_mode!r}")
         self.cfg = cfg
         self.device = device
         self.ablation_dir = Path(ablation_dir)
         self.train_key = train_key
         self.preferred_variant = preferred_variant
+        self.privacy_mode = privacy_mode
         self.scheme = cfg.encryption.get("scheme", "v1")
         self.transient_steps = int(cfg.encryption.get("transient_steps", 1000))
         self.models: Dict[str, nn.Module] = {}
         self.trained: Dict[str, bool] = {}
+        self.checkpoints: Dict[str, Optional[str]] = {}
+        self.provenance: Dict[str, Optional[dict]] = {}
+        self.provenance_errors: Dict[str, Optional[str]] = {}
         self._encrypted_stats: Optional[Dict] = None
+
+    def _display_path(self, path: Path) -> str:
+        try:
+            from cryptovit.utils.config import PROJECT_ROOT
+
+            return path.resolve().relative_to(PROJECT_ROOT.resolve()).as_posix()
+        except Exception:
+            return str(path)
+
+    def _read_sidecar_provenance(self, ckpt: Path) -> Optional[dict]:
+        """Load and verify a sidecar provenance record when one sits next to a checkpoint."""
+        sidecar = ckpt.with_name(ckpt.name + ".provenance.json")
+        if not sidecar.is_file():
+            return None
+        from cryptovit.evaluation.provenance import read_provenance
+        from cryptovit.models.registry import checkpoint_sha256
+
+        record = read_provenance(sidecar)
+        recorded = (record.get("checkpoint") or {}).get("sha256")
+        actual = checkpoint_sha256(ckpt)
+        if recorded and recorded != actual:
+            raise ValueError("checkpoint provenance SHA-256 does not match the checkpoint file")
+        return record
 
     def load(self) -> None:
         for name in VARIANT_INFO:
             ckpt = find_best_checkpoint(self.ablation_dir / f"variant_{name}" / "checkpoints")
             if ckpt is None and name not in ("A", "D"):
+                self.checkpoints[name] = None
+                self.provenance[name] = None
+                self.provenance_errors[name] = None
                 continue
             try:
+                record = None
+                if ckpt is not None:
+                    record = self._read_sidecar_provenance(ckpt)
                 model = build_variant_model(name, self.cfg)
                 if ckpt is not None:
                     state = torch.load(ckpt, map_location=self.device, weights_only=False)
@@ -124,7 +176,13 @@ class ClassifierService:
                     )
                 self.models[name] = model.to(self.device).eval()
                 self.trained[name] = ckpt is not None
+                self.checkpoints[name] = self._display_path(ckpt) if ckpt is not None else None
+                self.provenance[name] = record
+                self.provenance_errors[name] = None
             except Exception as exc:
+                self.checkpoints[name] = None
+                self.provenance[name] = None
+                self.provenance_errors[name] = f"{type(exc).__name__}: {exc}"
                 logger.error("Variant %s failed to load: %s", name, exc)
 
     @property
@@ -144,6 +202,41 @@ class ClassifierService:
             return int(self.cfg.dataset.get("medmnist_size", 28))
         return 32
 
+    @property
+    def input_spec_name(self) -> Optional[str]:
+        if self.cfg is None:
+            return None
+        try:
+            from cryptovit.evaluation.provenance import input_spec_for_run
+
+            return input_spec_for_run(
+                self.cfg.dataset.name,
+                int(self.cfg.model.image_size),
+                int(self.cfg.model.patch_size),
+                int(self.cfg.model.get("in_channels", 3)),
+            ).name
+        except Exception:
+            return f"{self.cfg.dataset.name}_{int(self.cfg.model.image_size)}"
+
+    @property
+    def model_input_size(self) -> int:
+        return int(self.cfg.model.image_size) if self.cfg is not None else 0
+
+    def expected_ciphertext_size(self) -> int:
+        """Geometry of a ciphertext accepted for classification.
+
+        Fixed-shape schemes (``cv_chaos_v3``) use their exact geometry. Other
+        schemes use the dataset's native size, the size at which the training
+        pipeline encrypts an image before its model transform.
+        """
+        spec = get_scheme(self.scheme)
+        exact = spec.input_spec.exact_shape
+        if exact is not None:
+            if exact[0] != exact[1]:
+                raise ValueError(f"scheme {self.scheme!r} has a non-square geometry {exact}")
+            return int(exact[0])
+        return int(self.native_size)
+
     def status(self) -> Dict[str, Dict]:
         return {
             name: {
@@ -151,6 +244,9 @@ class ClassifierService:
                 "encrypted_input": info["encrypted"],
                 "loaded": name in self.models,
                 "trained": self.trained.get(name, False),
+                "checkpoint": self.checkpoints.get(name),
+                "provenance_verified": self.provenance.get(name) is not None,
+                "load_error": self.provenance_errors.get(name),
             }
             for name, info in VARIANT_INFO.items()
         }
@@ -244,9 +340,69 @@ class ClassifierService:
         )
         return transform(Image.fromarray(img_np)).unsqueeze(0)
 
-    def encrypt_image(self, img_np: np.ndarray, key: str) -> np.ndarray:
-        enc, _ = encrypt(img_np, key, self.transient_steps, scheme=self.scheme)
-        return enc
+    def encrypt_cipher(
+        self,
+        img_np: np.ndarray,
+        key: str,
+        *,
+        scheme: Optional[str] = None,
+        split_id: Optional[int] = None,
+        index: Optional[int] = None,
+    ) -> CipherText:
+        chosen = self.scheme if scheme is None else scheme
+        if chosen != self.scheme:
+            raise ValueError(
+                f"scheme {chosen!r} does not match the service/model scheme "
+                f"{self.scheme!r}; encryption schemes are never substituted"
+            )
+        return facade_encrypt_image(
+            img_np,
+            key,
+            scheme=chosen,
+            transient_steps=self.transient_steps,
+            split_id=split_id,
+            index=index,
+        )
+
+    def encrypt_image(
+        self,
+        img_np: np.ndarray,
+        key: str,
+        *,
+        split_id: Optional[int] = None,
+        index: Optional[int] = None,
+    ) -> np.ndarray:
+        cipher = self.encrypt_cipher(img_np, key, split_id=split_id, index=index)
+        return cipher.array
+
+    def resolve_variant(self, variant: Optional[str]) -> str:
+        """Resolve and validate an encrypted-image variant without silent fallback."""
+        if variant is not None:
+            name = str(variant).strip().upper()
+            if name not in VARIANT_INFO:
+                raise VariantError(
+                    f"Unknown variant {variant!r}; choose from {list(VARIANT_INFO)}."
+                )
+            if not VARIANT_INFO[name]["encrypted"]:
+                raise VariantError(
+                    f"Variant {name} is not an encrypted-image model; use /predict_plaintext."
+                )
+            if name not in self.models:
+                raise VariantUnavailableError(
+                    f"Variant {name} is not loaded (missing checkpoint or failed load)."
+                )
+            return name
+        preferred = str(getattr(self, "preferred_variant", "D")).upper()
+        if preferred in VARIANT_INFO and VARIANT_INFO[preferred]["encrypted"]:
+            if preferred in self.models:
+                return preferred
+            raise VariantUnavailableError(
+                f"Preferred variant {preferred} is not loaded (missing checkpoint or failed load)."
+            )
+        for candidate in ("D", "C", "B"):
+            if candidate in self.models:
+                return candidate
+        raise VariantUnavailableError("No encrypted-image model is loaded.")
 
     @torch.no_grad()
     def _classify(
@@ -255,38 +411,103 @@ class ClassifierService:
         tensor: torch.Tensor,
         key: Optional[str],
         expected_fingerprint: Optional[str] = None,
+        allow_key_mismatch: bool = False,
+        training_key_fingerprints: Optional[Sequence[str]] = None,
     ) -> Dict:
         if variant not in self.models:
-            raise KeyError(f"Variant {variant} is not loaded.")
+            raise VariantUnavailableError(f"Variant {variant} is not loaded.")
         model = self.models[variant]
         tensor = tensor.to(self.device)
+        key_binding: Optional[Dict] = None
+        key_used = False
+        supplied_fingerprint: Optional[str] = None
         if variant == "D":
-            from cryptovit.models.key_conditioning import derive_key_conditioning
+            from cryptovit.models.key_conditioning import (
+                KeyConditioningError,
+                derive_key_conditioning,
+                normalize_key_fingerprint,
+            )
 
             if key is None or (isinstance(key, str) and not key.strip()):
                 raise ValueError(
                     "Variant D requires an actual encryption key; no fallback "
                     "to the training key or to keyless inference is allowed."
                 )
+            supplied_fingerprint = stream_key_fingerprint(key)
+            role = "unverified"
+            derive_expected: Optional[str] = None
+            if expected_fingerprint is not None:
+                expected = normalize_key_fingerprint(
+                    expected_fingerprint, "expected_key_fingerprint"
+                )
+                if supplied_fingerprint == expected:
+                    role = "correct"
+                    derive_expected = expected
+                elif not allow_key_mismatch:
+                    raise KeyConditioningError(
+                        "key fingerprint does not match the expected ciphertext key "
+                        f"fingerprint ({supplied_fingerprint} != {expected}); set "
+                        "allow_key_mismatch=true only for an explicit wrong/unseen-key "
+                        "experiment"
+                    )
+                elif training_key_fingerprints:
+                    training = {
+                        normalize_key_fingerprint(value, "training_key_fingerprint")
+                        for value in training_key_fingerprints
+                    }
+                    role = "wrong" if supplied_fingerprint in training else "unseen"
+                else:
+                    role = "wrong_or_unseen"
             conditioning = derive_key_conditioning(
                 key,
                 scheme=self.scheme,
-                expected_fingerprint=expected_fingerprint,
+                expected_fingerprint=derive_expected,
             ).to(self.device)
+            key_used = True
+            key_binding = {
+                "role": role,
+                "supplied_key_fingerprint": supplied_fingerprint,
+                "expected_ciphertext_fingerprint": expected_fingerprint,
+                "trusted_metadata_supplied": expected_fingerprint is not None,
+                "ciphertext_authenticated": False,
+                "note": (
+                    "A model forward pass cannot prove which key encrypted an arbitrary "
+                    "ciphertext. Key identity comes only from trusted metadata supplied "
+                    "by the caller or the server-side encryption operation."
+                ),
+            }
             logits = model(tensor, key_embedding=conditioning)
         else:
+            if expected_fingerprint is not None:
+                raise ValueError(
+                    "expected_key_fingerprint requires variant D and an actual key; "
+                    f"variant {variant} is not key-conditioned"
+                )
             logits = model(tensor)
+        if not torch.isfinite(logits).all():
+            raise ValueError("Model produced non-finite logits.")
         probs = torch.softmax(logits.float(), dim=-1)[0]
         names = self.class_names
         top = probs.topk(min(5, probs.numel())).indices.tolist()
         best = top[0]
+        cfg = getattr(self, "cfg", None)
         return {
             "variant": variant,
             "model": VARIANT_INFO[variant]["label"],
             "trained": self.trained.get(variant, False),
+            "checkpoint": getattr(self, "checkpoints", {}).get(variant),
+            "dataset": cfg.dataset.name if cfg is not None else None,
+            "input_spec": self.input_spec_name if hasattr(self, "cfg") else None,
+            "encryption_scheme": self.scheme,
+            "privacy_mode": getattr(self, "privacy_mode", "ciphertext_only"),
+            "encrypted_input": bool(VARIANT_INFO[variant]["encrypted"]),
+            "key_used": key_used,
+            "key_fingerprint": supplied_fingerprint,
+            "key_binding": key_binding,
             "class_id": best,
             "class_name": names[best] if best < len(names) else str(best),
             "confidence": float(probs[best]),
+            "logits": [float(value) for value in logits.float()[0].tolist()],
             "top5": [
                 {"class": names[i] if i < len(names) else str(i), "prob": float(probs[i])}
                 for i in top
@@ -294,6 +515,10 @@ class ClassifierService:
         }
 
     def predict_plaintext(self, img_np: np.ndarray) -> Dict:
+        if "A" not in self.models:
+            raise VariantUnavailableError(
+                "Plaintext model variant A is not loaded (missing checkpoint or failed load)."
+            )
         return self._classify("A", self.to_tensor(img_np, encrypted=False), None)
 
     def predict_encrypted(
@@ -303,35 +528,85 @@ class ClassifierService:
         variant: Optional[str] = None,
         encrypt_first: bool = True,
         expected_key_fingerprint: Optional[str] = None,
+        *,
+        allow_key_mismatch: bool = False,
+        training_key_fingerprints: Optional[Sequence[str]] = None,
+        split_id: Optional[int] = None,
+        index: Optional[int] = None,
     ) -> Dict:
-        if encrypt_first and (key is None or not str(key).strip()):
-            raise ValueError("A key is needed to encrypt the image on the server.")
-        variant = variant or self.preferred_variant
-        if variant not in self.models or not VARIANT_INFO[variant]["encrypted"]:
-            candidates = [v for v in ("D", "C", "B") if v in self.models]
-            if not candidates:
-                raise KeyError("No encrypted-image model is loaded.")
-            variant = candidates[0]
-        if variant == "D" and (key is None or not str(key).strip()):
+        mode = getattr(self, "privacy_mode", "ciphertext_only")
+        if encrypt_first:
+            if mode != "server_encrypts":
+                raise PrivacyModeError(
+                    "Server-side encryption is disabled (privacy_mode='ciphertext_only'). "
+                    "Send ciphertext to /predict_ciphertext, or select "
+                    "privacy_mode='server_encrypts' explicitly."
+                )
+            if key is None or not str(key).strip():
+                raise ValueError("A key is needed to encrypt the image on the server.")
+        resolved = self.resolve_variant(variant)
+        if resolved == "D" and (key is None or not str(key).strip()):
             raise ValueError(
                 "Variant D requires an actual encryption key; no fallback to the "
                 "training key or to keyless inference is allowed."
             )
-        enc = self.encrypt_image(img_np, key) if encrypt_first else img_np
+        if encrypt_first:
+            cipher = self.encrypt_cipher(img_np, key, split_id=split_id, index=index)
+            encrypted_fp = str(cipher.metadata["key_fingerprint"])
+            if resolved == "D":
+                if (
+                    expected_key_fingerprint is not None
+                    and expected_key_fingerprint != encrypted_fp
+                ):
+                    raise ValueError(
+                        "expected_key_fingerprint contradicts the key used for the "
+                        "server-side encryption operation"
+                    )
+                expected_key_fingerprint = encrypted_fp
+            elif expected_key_fingerprint is not None:
+                raise ValueError(
+                    "expected_key_fingerprint requires variant D and an actual key; "
+                    f"variant {resolved} is not key-conditioned"
+                )
+            enc = cipher.array
+        else:
+            enc = img_np
         return self._classify(
-            variant,
+            resolved,
             self.to_tensor(enc, encrypted=True),
             key,
             expected_fingerprint=expected_key_fingerprint,
+            allow_key_mismatch=allow_key_mismatch,
+            training_key_fingerprints=training_key_fingerprints,
         )
 
-    def compare(self, img_np: np.ndarray, key: str) -> Dict:
-        out: Dict = {"plaintext": None, "encrypted": {}}
+    def compare(
+        self,
+        img_np: np.ndarray,
+        key: str,
+        *,
+        split_id: Optional[int] = None,
+        index: Optional[int] = None,
+    ) -> Dict:
+        out: Dict = {
+            "plaintext": None,
+            "encrypted": {},
+            "encryption_scheme": self.scheme,
+            "privacy_mode": getattr(self, "privacy_mode", "ciphertext_only"),
+            "server_encrypted": True,
+        }
         if "A" in self.models:
             out["plaintext"] = self.predict_plaintext(img_np)
-        enc = self.encrypt_image(img_np, key)
-        tensor = self.to_tensor(enc, encrypted=True)
+        cipher = self.encrypt_cipher(img_np, key, split_id=split_id, index=index)
+        fingerprint = str(cipher.metadata["key_fingerprint"])
+        tensor = self.to_tensor(cipher.array, encrypted=True)
         for variant in ("B", "C", "D"):
             if variant in self.models:
-                out["encrypted"][variant] = self._classify(variant, tensor, key)
+                out["encrypted"][variant] = self._classify(
+                    variant,
+                    tensor,
+                    key,
+                    expected_fingerprint=fingerprint if variant == "D" else None,
+                )
+        out["key_fingerprint"] = fingerprint
         return out
