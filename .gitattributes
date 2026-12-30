@@ -13,3 +13,6 @@
 *.png binary
 *.jpg binary
 *.jpeg binary
+
+# Preserve archived demo audits byte-for-byte (CRLF originals).
+docs/archive/audits/*.md -text
