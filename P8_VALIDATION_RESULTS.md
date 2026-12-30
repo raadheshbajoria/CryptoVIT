@@ -85,3 +85,24 @@ blocked when `medmnist` was absent.
   and CI, but not a system-level dependency.
 - No GPU testing in this scope; CI matrices are CPU-only.
 - P9 (documentation consolidation) is out of scope for P8.
+
+---
+
+## 7. P8 closure addendum (2026-12-30)
+
+Actual GitHub Actions runs were checked after the P8 review:
+
+| Run | Commit | Result |
+|---|---|---|
+| 52579900725 | `4a3c094` | failure — all 4 jobs failed at Lint on three Markdown reports (ruff 0.17 formats Python code blocks in Markdown) |
+| 52749947350 | `ce4bd38` | failure — Lint passed; Ubuntu jobs failed `test_trainer_provenance` because `glob("*.pt")` selected `last.pt` without a sidecar (701 passed, 1 failed, 2 skipped) |
+| 52750797111 | `496957d` | **success** — all 4 jobs pass: ubuntu-latest/windows-latest × Python 3.10/3.12 |
+
+Job IDs in the successful run: 163266954471 (ubuntu 3.10),
+163266954153 (ubuntu 3.12), 163266954254 (windows 3.10), 163266953652
+(windows 3.12). Ubuntu 3.12 and Windows 3.12 logs show `702 passed, 2 skipped`.
+The two skips are explicitly marked optional artefact-gated tests in
+`test_checkpoint_provenance.py` because historical checkpoints are absent on a
+clean runner.
+
+**P8 closure verdict: PASS (actual CI matrix verified; workflow green).**

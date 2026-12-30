@@ -825,3 +825,50 @@ command works on clean checkout.
 Acceptance criteria all met (see P8_VALIDATION_RESULTS.md table).
 
 P8 stops at the review gate. P9 is not started.
+
+### P8 closure addendum (added 2026-12-30)
+
+P8 independent audit was CONDITIONAL PASS pending actual GitHub Actions runs.
+The workflow was run and fixed through three pushes:
+
+- run 52579900725 (`4a3c094`): failure at Lint on all four jobs because ruff
+  0.17 formats Python code blocks in Markdown; fixed in `ce4bd38`;
+- run 52749947350 (`ce4bd38`): Ubuntu tests failed `test_trainer_provenance`
+  because `glob("*.pt")` could select `last.pt` without a sidecar; fixed in
+  `496957d`;
+- run 52750797111 (`496957d`): **success**, all four jobs pass — ubuntu-latest
+  and windows-latest, Python 3.10 and 3.12. Job IDs: 163266954471,
+  163266954153, 163266954254, 163266953652. Clean-runner logs show 702 passed,
+  2 skipped (explicitly marked optional artefact-gated checkpoint tests).
+
+**P8 closure verdict: PASS.** Evidence is recorded in
+`P8_VALIDATION_RESULTS.md` section 7 and `P9_IMPLEMENTATION_REPORT.md` section 1.
+
+---
+
+## 12. P9 completion record (added 2026-12-30)
+
+Status: **P9 COMPLETE — end-to-end backend verified and documentation updated.**
+Worktree `CryptoVIT-unified`, branch `feature/cryptovit-unified`.
+
+Delivered:
+
+- Backend prediction and compare responses now report `provenance_verified` and
+  explicit `warnings` for untrained models or checkpoints without a verified
+  provenance sidecar; API tests cover the fields (`d292ef9`).
+- `docs/UNIFIED_README.md` added; `README.md` and `docs/API.md` updated for the
+  unified branch and P9 workflow guidance.
+- Demo audit documents archived read-only under `docs/archive/audits/` with
+  SHA-256 records; `.gitattributes` preserves their original bytes (`e58e66f`).
+- `P9_IMPLEMENTATION_REPORT.md` and `P9_VALIDATION_RESULTS.md` record evidence.
+
+Validation: full suite 704 passed; P2–P8 regression 471 passed; ruff check and
+format pass (163 files); live HTTP QA 93 checks on the default ciphertext-only
+server and 22 checks on a server with a read-only validated Standard ViT
+checkpoint and `server_encrypts` mode, both 0 failures; server log scans found
+0 key matches. No validated canonical CryptoViT variant D checkpoint exists in
+the unified worktree; the API reports this explicitly and uses no substitution.
+
+Research integrity preserved: no training, dataset generation, checkpoint
+modification, cipher change or original-worktree change. P9 stops at the review
+gate; no P10/training/frontend work started.
