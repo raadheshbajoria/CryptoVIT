@@ -93,9 +93,9 @@ stays the implementation.
 
 ```python
 class CipherAdapter(Protocol):
-    name: str                      # "v1", "v2", "block2"
-    geometry: tuple[int, int] | None   # None = any H, W divisible by block size
-    security_tier: str             # "research-baseline" | "not-confidential"
+    name: str  # "v1", "v2", "block2"
+    geometry: tuple[int, int] | None  # None = any H, W divisible by block size
+    security_tier: str  # "research-baseline" | "not-confidential"
 
     def encrypt(self, image: np.ndarray, key: str, **params) -> tuple[np.ndarray, dict]: ...
     def decrypt(self, cipher: np.ndarray, key: str, meta: dict | None = None) -> np.ndarray: ...
@@ -117,11 +117,16 @@ Contract rules:
 
 ```python
 class NonceCipherAdapter(Protocol):
-    name: str                      # "cv_chaos_v3"
-    image_size: int                # 96
-    patch_size: int                # 16
-    def encrypt_image(self, image: np.ndarray, key: str, split_id: int, index: int) -> np.ndarray: ...
-    def decrypt_image(self, cipher: np.ndarray, key: str, split_id: int, index: int) -> np.ndarray: ...
+    name: str  # "cv_chaos_v3"
+    image_size: int  # 96
+    patch_size: int  # 16
+
+    def encrypt_image(
+        self, image: np.ndarray, key: str, split_id: int, index: int
+    ) -> np.ndarray: ...
+    def decrypt_image(
+        self, cipher: np.ndarray, key: str, split_id: int, index: int
+    ) -> np.ndarray: ...
 ```
 
 Rules:
@@ -138,15 +143,15 @@ Rules:
 ```python
 @dataclass(frozen=True)
 class InputSpec:
-    name: str              # "cifar10_96", "medmnist_224", "cv3_96"
-    native_size: int       # 32, 28, 96
-    model_size: int        # 96 or 224
-    patch_size: int        # 16
-    tokens: int            # (model_size // patch_size) ** 2 + 1
+    name: str  # "cifar10_96", "medmnist_224", "cv3_96"
+    native_size: int  # 32, 28, 96
+    model_size: int  # 96 or 224
+    patch_size: int  # 16
+    tokens: int  # (model_size // patch_size) ** 2 + 1
     channels: int
     mean: tuple[float, float, float]
     std: tuple[float, float, float]
-    resize: str            # "bilinear" | "none"
+    resize: str  # "bilinear" | "none"
     encrypted_stats: bool  # True when normalisation stats are measured on ciphertext
 ```
 

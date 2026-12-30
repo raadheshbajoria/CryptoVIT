@@ -11,17 +11,19 @@ Evidence labels: VERIFIED, IMPLEMENTED, HISTORICAL, DEFERRED, PENDING.
 
 ```python
 from cryptovit.models.key_conditioning import (
-    derive_key_conditioning, derive_key_embedding,
-    key_schedule_root, verify_key_conditioning,
+    derive_key_conditioning,
+    derive_key_embedding,
+    key_schedule_root,
+    verify_key_conditioning,
 )
 
 conditioning = derive_key_conditioning(
-    key,                      # str | bytes, non-empty, non-whitespace
-    scheme="v1",              # v1, v2, block<N>, cv_chaos_v3
+    key,  # str | bytes, non-empty, non-whitespace
+    scheme="v1",  # v1, v2, block<N>, cv_chaos_v3
     embed_dim=256,
-    expected_fingerprint=None # trusted ciphertext 16-hex fingerprint
+    expected_fingerprint=None,  # trusted ciphertext 16-hex fingerprint
 )
-model(images, key_embedding=conditioning)   # key_contract="required"
+model(images, key_embedding=conditioning)  # key_contract="required"
 ```
 
 ### Accepted key inputs for derivation

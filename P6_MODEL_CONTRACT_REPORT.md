@@ -27,12 +27,22 @@ checkpoints.
 
 ```python
 CryptoViT(
-    image_size=96, patch_size=16, in_channels=3, num_classes=10,
-    embed_dim=96, depth=4, num_heads=3, mlp_ratio=4.0,
-    dropout=0.1, attn_dropout=0.0, drop_path_rate=0.1, pool="cls",
-    hidden_dim=64, key_embed_dim=256,
-    patch_embedding_cls=None,     # None = CryptoPatchEmbedding; StandardPatchEmbedding for the ablation
-    key_contract="optional",      # or "required"
+    image_size=96,
+    patch_size=16,
+    in_channels=3,
+    num_classes=10,
+    embed_dim=96,
+    depth=4,
+    num_heads=3,
+    mlp_ratio=4.0,
+    dropout=0.1,
+    attn_dropout=0.0,
+    drop_path_rate=0.1,
+    pool="cls",
+    hidden_dim=64,
+    key_embed_dim=256,
+    patch_embedding_cls=None,  # None = CryptoPatchEmbedding; StandardPatchEmbedding for the ablation
+    key_contract="optional",  # or "required"
 )
 ```
 
