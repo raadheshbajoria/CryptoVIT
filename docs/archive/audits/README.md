@@ -11,5 +11,18 @@ copied files:
 | `CRYPTO_VIT_POST_IMPLEMENTATION_AUDIT.md` | `90aa7c1fef3e899c9d41891e4bee597901680430715e1d56fcfddc6aca446864` |
 | `DASHBOARD_REVIEW_GUIDE.md` | `a45a4427533946df736f56fea0ad40eb10d9bf17304bc97e6505c2defe95837a` |
 
+## Historical checkpoint and artifact audits
+
+These four audit documents were reviewed and included with the unified branch
+checkpoint-compatibility work. They are read-only historical records; no
+checkpoint, dataset or encryption algorithm was changed.
+
+| File | SHA-256 |
+|---|---|
+| `CHECKPOINT_COMPATIBILITY_AUDIT.md` | `a56ff762775c5f3c9a8561b466f348b3a9e41ddd2ba87f92c57f235534642b8c` |
+| `HISTORICAL_ARTIFACT_INVENTORY.md` | `64eb34ed194cb31d2552c9438b6c56d528d4c1c385f2dadbd16dab781b0c24e5` |
+| `HISTORICAL_RESULTS_REPRODUCIBILITY.md` | `b90c6fe4182becf388725d6cf8751b093559e7bfd8329b6def95ebcef9f2cc07` |
+| `RESEARCH_TRAINING_RECOMMENDATION.md` | `572bca77e56ac4a8efa643b550a2cf153217e95f0e2a6674f700f7ab587c633d` |
+
 These documents summarize the historical demo branch. They are excluded from
 ruff formatting because they are preserved source records.
