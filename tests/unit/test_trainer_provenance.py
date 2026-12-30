@@ -107,7 +107,7 @@ def test_writing_a_sidecar_does_not_change_the_checkpoint(tmp_path):
     model = build_model(cfg)
     trainer = Trainer(model, cfg, torch.device("cpu"), tmp_path, provenance=_provenance(model, cfg))
     trainer.fit(_loader(), _loader())
-    checkpoint = next((tmp_path / "checkpoints").glob("*.pt"))
+    checkpoint = next((tmp_path / "checkpoints").glob("checkpoint_epoch*.pt"))
     before = checkpoint_sha256(checkpoint)
     sidecar = checkpoint.with_name(checkpoint.name + ".provenance.json")
     read_provenance(sidecar)
