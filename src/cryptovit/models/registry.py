@@ -24,19 +24,26 @@ import torch.nn as nn
 
 from cryptovit.datasets.specs import get_input_spec
 from cryptovit.models.cryptovit import CryptoViT
+from cryptovit.models.key_conditioning import (
+    KEY_REPRESENTATION_VERSION,
+    normalize_scheme,
+)
 from cryptovit.models.vit import VisionTransformer
 
 __all__ = [
     "MODEL_FAMILIES",
+    "KEY_CONDITIONING_METHODS",
     "ModelFamily",
     "ProvenanceMismatchError",
     "architecture_from_config",
     "assert_model_matches_provenance",
     "build_from_architecture",
     "checkpoint_sha256",
+    "conditioning_record_for_family",
     "family_for_model_name",
     "load_checkpoint_with_provenance",
     "model_summary",
+    "validate_conditioning_provenance",
     "verify_parameters",
 ]
 
@@ -77,6 +84,171 @@ MODEL_FAMILIES: Dict[str, ModelFamily] = {
         model_names=("cryptovit_research",),
     ),
 }
+
+# The key-conditioning method that each registered model family is bound to.
+# A checkpoint's recorded conditioning method must match its family; it is
+# never inferred from state-dict shapes.
+KEY_CONDITIONING_METHODS: Dict[str, str] = {
+    "vit_standard": "none",
+    "cryptovit_legacy": "legacy_repeated_digest",
+    "cryptovit_research": "canonical",
+}
+
+
+def conditioning_record_for_family(family: str) -> Dict[str, object]:
+    """Return the explicit key-conditioning declaration for one model family."""
+    if family not in MODEL_FAMILIES:
+        raise ProvenanceMismatchError(
+            f"unknown model family {family!r}; known families: {sorted(MODEL_FAMILIES)}"
+        )
+    fam = MODEL_FAMILIES[family]
+    return {
+        "method": KEY_CONDITIONING_METHODS[family],
+        "key_conditioned": bool(fam.key_conditioned),
+        "key_contract": fam.key_contract,
+        "representation_version": (
+            KEY_REPRESENTATION_VERSION if family == "cryptovit_research" else None
+        ),
+    }
+
+
+def validate_conditioning_provenance(
+    provenance: Mapping,
+    *,
+    expected_family: Optional[str] = None,
+    expected_scheme: Optional[str] = None,
+    require_declared: bool = False,
+) -> Dict[str, object]:
+    """Check model family, key-conditioning declaration and cipher scheme agree.
+
+    A canonical research checkpoint must explicitly declare canonical key
+    conditioning. Legacy records may omit the declaration only when loaded by
+    an explicitly legacy path, and a present declaration must still agree with
+    the recorded family and architecture. No field is rewritten here.
+    """
+    if not isinstance(provenance, Mapping):
+        raise ProvenanceMismatchError(
+            f"provenance must be a mapping; got {type(provenance).__name__}"
+        )
+    model = provenance.get("model")
+    if not isinstance(model, Mapping):
+        raise ProvenanceMismatchError("provenance has no model block.")
+    architecture = model.get("architecture")
+    if not isinstance(architecture, Mapping):
+        raise ProvenanceMismatchError("provenance model block has no architecture record.")
+
+    family = model.get("family")
+    arch_family = architecture.get("family")
+    if family not in MODEL_FAMILIES:
+        raise ProvenanceMismatchError(
+            f"unknown model family {family!r}; known families: {sorted(MODEL_FAMILIES)}"
+        )
+    if arch_family is None:
+        raise ProvenanceMismatchError("architecture record does not declare a family.")
+    if arch_family != family:
+        raise ProvenanceMismatchError(
+            f"provenance family {family!r} contradicts architecture family {arch_family!r}."
+        )
+    if expected_family is not None and family != expected_family:
+        raise ProvenanceMismatchError(
+            f"checkpoint model family {family!r} is incompatible with requested family "
+            f"{expected_family!r}."
+        )
+
+    fam = MODEL_FAMILIES[family]
+    arch_contract = architecture.get("key_contract")
+    if fam.key_conditioned:
+        if arch_contract != fam.key_contract:
+            raise ProvenanceMismatchError(
+                f"family {family!r} requires key_contract={fam.key_contract!r}; "
+                f"architecture records {arch_contract!r}."
+            )
+    elif arch_contract is not None:
+        raise ProvenanceMismatchError(
+            f"family {family!r} is not key-conditioned but architecture records "
+            f"key_contract={arch_contract!r}."
+        )
+
+    expected_method = KEY_CONDITIONING_METHODS[family]
+    expected_version = KEY_REPRESENTATION_VERSION if family == "cryptovit_research" else None
+    declared = model.get("key_conditioning")
+    if declared is None:
+        if family == "cryptovit_research" or require_declared:
+            raise ProvenanceMismatchError(
+                f"provenance model.key_conditioning is required for family {family!r}; "
+                "the conditioning method must be declared explicitly."
+            )
+        declaration_state = "implicit_family"
+    else:
+        if not isinstance(declared, Mapping):
+            raise ProvenanceMismatchError("provenance model.key_conditioning must be a mapping.")
+        required = ("method", "key_conditioned", "key_contract", "representation_version")
+        missing = [field for field in required if field not in declared]
+        if missing:
+            raise ProvenanceMismatchError(
+                f"provenance model.key_conditioning is missing {missing}."
+            )
+        if declared.get("method") != expected_method:
+            raise ProvenanceMismatchError(
+                f"recorded key-conditioning method {declared.get('method')!r} does not "
+                f"match family {family!r} method {expected_method!r}."
+            )
+        if declared.get("key_conditioned") is not fam.key_conditioned:
+            raise ProvenanceMismatchError(
+                "recorded key_conditioned flag does not match the model family."
+            )
+        if declared.get("key_contract") != fam.key_contract:
+            raise ProvenanceMismatchError(
+                f"recorded key_contract {declared.get('key_contract')!r} does not match "
+                f"family {family!r} contract {fam.key_contract!r}."
+            )
+        if declared.get("representation_version") != expected_version:
+            raise ProvenanceMismatchError(
+                "recorded key-conditioning representation_version "
+                f"{declared.get('representation_version')!r} does not match "
+                f"expected {expected_version!r}."
+            )
+        declaration_state = "declared"
+
+    scheme: Optional[str] = None
+    if fam.key_conditioned:
+        cipher = provenance.get("cipher")
+        if not isinstance(cipher, Mapping):
+            raise ProvenanceMismatchError("provenance has no cipher block.")
+        raw_scheme = cipher.get("scheme")
+        if raw_scheme is None or not str(raw_scheme).strip():
+            raise ProvenanceMismatchError(
+                f"family {family!r} requires a recorded cipher scheme; "
+                "key conditioning is scheme-bound."
+            )
+        try:
+            scheme = normalize_scheme(str(raw_scheme))
+        except Exception as exc:
+            raise ProvenanceMismatchError(
+                f"recorded cipher scheme {raw_scheme!r} is not a valid key-conditioning scheme."
+            ) from exc
+        if expected_scheme is not None:
+            try:
+                wanted = normalize_scheme(str(expected_scheme))
+            except Exception as exc:
+                raise ProvenanceMismatchError(
+                    f"requested cipher scheme {expected_scheme!r} is invalid."
+                ) from exc
+            if scheme != wanted:
+                raise ProvenanceMismatchError(
+                    f"checkpoint cipher scheme {scheme!r} does not match requested "
+                    f"model scheme {wanted!r}."
+                )
+
+    return {
+        "family": family,
+        "method": expected_method,
+        "key_conditioned": fam.key_conditioned,
+        "key_contract": fam.key_contract,
+        "representation_version": expected_version,
+        "scheme": scheme,
+        "declaration": declaration_state,
+    }
 
 
 def family_for_model_name(name: str) -> ModelFamily:
@@ -222,6 +394,14 @@ def assert_model_matches_provenance(model: nn.Module, provenance: Mapping) -> Di
         raise ProvenanceMismatchError("model block needs 'params' and 'input_spec'.")
 
     summary = model_summary(model)
+    recorded_family = record.get("family")
+    if recorded_family is None:
+        raise ProvenanceMismatchError("model block has no family.")
+    if recorded_family != summary["family"]:
+        raise ProvenanceMismatchError(
+            f"provenance records family {recorded_family!r} but the rebuilt model is "
+            f"{summary['family']!r}."
+        )
     verify_parameters(model, int(record["params"]))
 
     spec = get_input_spec(str(record["input_spec"]))
@@ -245,6 +425,9 @@ def load_checkpoint_with_provenance(
     device: torch.device | str = "cpu",
     strict: bool = True,
     verify_file_hash: bool = True,
+    expected_family: Optional[str] = None,
+    expected_scheme: Optional[str] = None,
+    require_conditioning_declaration: bool = False,
 ) -> Tuple[nn.Module, Dict[str, object]]:
     """Build, verify and strictly load one checkpoint.
 
@@ -258,6 +441,12 @@ def load_checkpoint_with_provenance(
         raise ProvenanceMismatchError("provenance has no model block.")
     if not isinstance(provenance["model"].get("architecture"), Mapping):
         raise ProvenanceMismatchError("provenance model block has no architecture record.")
+    validate_conditioning_provenance(
+        provenance,
+        expected_family=expected_family,
+        expected_scheme=expected_scheme,
+        require_declared=require_conditioning_declaration,
+    )
 
     record = provenance.get("checkpoint") or {}
     actual_hash = checkpoint_sha256(path)

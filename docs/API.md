@@ -140,10 +140,9 @@ All classification routes return the same top-level keys:
   "variant": "D",
   "model": "CryptoViT: patch embedding + key-aware positions (encrypted image)",
   "trained": true,
-  "provenance_verified": false,
-  "warnings": [
-    "Variant D checkpoint has no verified provenance sidecar; checkpoint integrity and run metadata are not validated."
-  ],
+  "provenance_verified": true,
+  "key_conditioning_method": "canonical",
+  "warnings": [],
   "checkpoint": "experiments/.../checkpoint_epoch0001_acc0.5000.pt",
   "dataset": "cifar10",
   "input_spec": "cifar10_96",
@@ -174,9 +173,20 @@ All classification routes return the same top-level keys:
   untrained model is serving the demo path. The API says so; it does not
   report such a model as trained.
 - `provenance_verified` is `true` only when a sidecar provenance record was
-  found next to the checkpoint and its recorded SHA-256 matches the checkpoint.
-- `warnings` lists explicit notices when a model is untrained or its
-  checkpoint provenance is not verified. It is empty for a verified checkpoint.
+  found next to the checkpoint, its recorded SHA-256 matches the checkpoint,
+  and the record passed the model-family, key-conditioning and cipher-scheme
+  compatibility checks. Provenance verification is integrity metadata; it is
+  not cryptographic authentication of the checkpoint or ciphertext.
+- Variant `D` fails closed: a checkpoint without a compatible sidecar declaring
+  `cryptovit_research` + canonical key conditioning (`key_conditioning.method
+  = canonical`) and the service cipher scheme is not loaded. Legacy
+  `cryptovit_legacy` checkpoints are never accepted as canonical `D`.
+- `key_conditioning_method` is `canonical` for variant `D`, `none` for
+  `A`/`B`/`C`, and `legacy_repeated_digest` only for the explicit legacy
+  compatibility path `D_LEGACY`.
+- `warnings` lists explicit notices when a model is untrained, its checkpoint
+  provenance is not verified, or the explicit legacy path is used. It is empty
+  for a verified canonical checkpoint.
 - `key_binding` is `null` for variants that do not use a key.
 - `ciphertext_authenticated` is always `false`. The model cannot prove which
   key encrypted an arbitrary ciphertext.
@@ -192,7 +202,7 @@ resized to the dataset native size and then to the model input size. Returns
 | Field | Required | Meaning |
 |---|---|---|
 | `file` | yes | Ciphertext at the expected geometry (native size for `v1`/`v2`/`block<N>`, `96x96` for `cv_chaos_v3`) |
-| `variant` | no | `B`, `C` or `D`; default is the preferred variant (`D`). Never silently substituted when explicitly requested |
+| `variant` | no | `B`, `C`, `D`, or the explicit legacy compatibility path `D_LEGACY`; default is the preferred variant (`D`). Never silently substituted when explicitly requested |
 | `key` | for `D` | Actual key for key conditioning |
 | `expected_key_fingerprint` | no | Trusted 16-hex ciphertext key fingerprint; only valid for `D` |
 | `allow_key_mismatch` | no | `true` runs an explicit wrong/unseen-key experiment instead of returning `400` |
@@ -255,8 +265,12 @@ and no full key hash.
   key for conditioning. Keyless ciphertext classification is available only for
   variants `B` and `C`.
 - Historical CryptoViT checkpoints were trained with the legacy repeated-hash
-  embedding. Canonical conditioning needs a new training run; no training is
-  part of P7.
+  embedding. They load only through the explicit `D_LEGACY` compatibility path
+  (directory `ablation/variant_D_LEGACY/checkpoints` with a
+  `cryptovit_legacy` sidecar); they are never canonical variant `D`, are not
+  used by `/compare` or the default preference, and their results are not
+  comparable to canonical runs. Canonical conditioning needs a new training
+  run; no training is part of this change.
 - A model without a checkpoint is reported as `trained=false`. The demo service
   still loads untrained variant `A` and `D` for the existing API tests; it does
   not claim they are trained.

@@ -29,10 +29,13 @@ from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 from cryptovit.datasets.specs import InputSpec, get_input_spec
 from cryptovit.models.registry import (
     MODEL_FAMILIES,
+    ProvenanceMismatchError,
     architecture_from_config,
+    conditioning_record_for_family,
     family_for_model_name,
     load_checkpoint_with_provenance,
     model_summary,
+    validate_conditioning_provenance,
 )
 
 __all__ = [
@@ -179,7 +182,12 @@ def _architecture_from_metadata(metadata: Mapping) -> Dict[str, object]:
         if field == "in_channels":
             value = block.get("in_channels", 3)
         elif field == "key_contract":
-            value = block.get("key_contract", "optional")
+            if "key_contract" in block:
+                value = block.get("key_contract")
+            elif family == "cryptovit_legacy":
+                value = "optional"
+            else:
+                value = None
         else:
             value = block.get(field)
         if value is None:
@@ -297,6 +305,7 @@ def provenance_from_run_metadata(
             "tokens": int(spec.tokens),
             "num_classes": int(arch["num_classes"]),
             "architecture": arch,
+            "key_conditioning": conditioning_record_for_family(arch["family"]),
         },
         "cipher": {
             "scheme": scheme,
@@ -360,6 +369,10 @@ def validate_run_provenance(record: Mapping) -> None:
         raise ProvenanceError("provenance.cipher.scheme is required (None for plaintext).")
     if "protocol" not in record["run"]:
         raise ProvenanceError("provenance.run.protocol is required.")
+    try:
+        validate_conditioning_provenance(record)
+    except ProvenanceMismatchError as exc:
+        raise ProvenanceError(str(exc)) from exc
 
 
 def validate_provenance(record: Mapping) -> None:
@@ -398,6 +411,7 @@ def build_model_provenance(
             "tokens": summary["tokens"],
             "num_classes": summary["num_classes"],
             "architecture": architecture_from_config(cfg),
+            "key_conditioning": conditioning_record_for_family(summary["family"]),
         },
         "cipher": dict(cipher),
         "data": dict(data),

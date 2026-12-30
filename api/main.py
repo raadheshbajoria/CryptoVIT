@@ -48,6 +48,7 @@ from cryptovit.crypto.errors import CryptoFacadeError
 from cryptovit.crypto.streams import key_fingerprint as stream_key_fingerprint
 from cryptovit.evaluation.security_metrics import compute_all_security_metrics
 from cryptovit.inference.pipeline import (
+    LEGACY_VARIANT,
     PRIVACY_MODES,
     ClassifierService,
     PrivacyModeError,
@@ -774,20 +775,21 @@ async def _ciphertext_prediction(
         http_error = _safe_call(exc)
         raise http_error from None
 
-    if resolved == "D" and not key_present:
+    key_conditioned = resolved in ("D", LEGACY_VARIANT)
+    if key_conditioned and not key_present:
         raise HTTPException(
             status_code=400,
             detail=(
-                "Variant D requires an actual encryption key; no fallback to the "
+                f"Variant {resolved} requires an actual encryption key; no fallback to the "
                 "training key or to keyless inference is allowed."
             ),
         )
-    if expected_fp is not None and resolved != "D":
+    if expected_fp is not None and not key_conditioned:
         raise HTTPException(
             status_code=400,
             detail=(
-                "expected_key_fingerprint requires variant D and an actual key; "
-                f"variant {resolved} is not key-conditioned."
+                "expected_key_fingerprint requires a key-conditioned variant and an "
+                f"actual key; variant {resolved} is not key-conditioned."
             ),
         )
     if expected_fp is not None and key_present and not allow_key_mismatch:

@@ -15,11 +15,19 @@ from pathlib import Path
 import numpy as np
 import torch
 from fastapi.testclient import TestClient
+from omegaconf import OmegaConf
 from PIL import Image
 
 from api.main import app
 from cryptovit.crypto.streams import key_fingerprint
+from cryptovit.evaluation.provenance import write_provenance
 from cryptovit.inference.pipeline import build_variant_model
+from cryptovit.models.registry import (
+    architecture_from_config,
+    checkpoint_sha256,
+    conditioning_record_for_family,
+    model_summary,
+)
 from cryptovit.utils import load_config
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -34,10 +42,51 @@ def _save_checkpoint(tmp: Path, variant: str) -> None:
     model = build_variant_model(variant, cfg)
     ckpt_dir = tmp / "ablation" / f"variant_{variant}" / "checkpoints"
     ckpt_dir.mkdir(parents=True, exist_ok=True)
+    ckpt = ckpt_dir / "checkpoint_epoch0001_acc0.5000.pt"
     torch.save(
         {"model_state_dict": model.state_dict()},
-        ckpt_dir / "checkpoint_epoch0001_acc0.5000.pt",
+        ckpt,
     )
+    if variant == "D":
+        arch_cfg = OmegaConf.merge(
+            cfg,
+            OmegaConf.create(
+                {
+                    "model": {
+                        "name": "cryptovit_research",
+                        "key_contract": "required",
+                        "hidden_dim": 64,
+                        "key_embed_dim": 256,
+                    }
+                }
+            ),
+        )
+        summary = model_summary(model)
+        record = {
+            "schema_version": 1,
+            "checkpoint": {
+                "path": str(ckpt),
+                "sha256": checkpoint_sha256(ckpt),
+                "bytes": ckpt.stat().st_size,
+            },
+            "model": {
+                "name": "cryptovit_research",
+                "family": summary["family"],
+                "input_spec": "cifar10_96",
+                "params": summary["params"],
+                "image_size": summary["image_size"],
+                "patch_size": summary["patch_size"],
+                "tokens": summary["tokens"],
+                "num_classes": summary["num_classes"],
+                "architecture": architecture_from_config(arch_cfg),
+                "key_conditioning": conditioning_record_for_family(summary["family"]),
+            },
+            "cipher": {"scheme": "v1", "scheme_evidence": "test fixture"},
+            "data": {"dataset": "cifar10-encrypted"},
+            "run": {"protocol": "fixed_key", "smoke": False},
+            "metrics": {},
+        }
+        write_provenance(record, ckpt.with_name(ckpt.name + ".provenance.json"))
 
 
 def test_real_encrypt_decrypt_and_classification_workflow(tmp_path):
@@ -130,8 +179,9 @@ def test_real_encrypt_decrypt_and_classification_workflow(tmp_path):
             assert data["key_fingerprint"] == key_fingerprint(KEY)
             assert data["key_binding"]["role"] == "unverified"
             assert data["key_binding"]["ciphertext_authenticated"] is False
-            assert data["provenance_verified"] is False
-            assert any("provenance" in item for item in data["warnings"])
+            assert data["provenance_verified"] is True
+            assert data["key_conditioning_method"] == "canonical"
+            assert data["warnings"] == []
             assert len(data["logits"]) == 10
             assert all(np.isfinite(value) for value in data["logits"])
             assert len(data["top5"]) == 5
