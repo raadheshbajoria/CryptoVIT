@@ -130,6 +130,8 @@ def test_real_encrypt_decrypt_and_classification_workflow(tmp_path):
             assert data["key_fingerprint"] == key_fingerprint(KEY)
             assert data["key_binding"]["role"] == "unverified"
             assert data["key_binding"]["ciphertext_authenticated"] is False
+            assert data["provenance_verified"] is False
+            assert any("provenance" in item for item in data["warnings"])
             assert len(data["logits"]) == 10
             assert all(np.isfinite(value) for value in data["logits"])
             assert len(data["top5"]) == 5

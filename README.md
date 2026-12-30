@@ -9,6 +9,16 @@ survives encryption and how the choice of encryption scheme changes that.
 > **Research prototype. Not a medical device and not for clinical use.** The encryption must not be
 > used to protect real patient data. All experiments use the public DermaMNIST benchmark.
 
+## Unified branch
+
+This repository is the unified integration of two studies: the CIFAR-10
+cipher study (`v1`, `v2`, `block<N>`, `cv_chaos_v3` schemes and encrypted-image
+variants `A`-`D` at 96x96) and the MedMNIST medical study described below. The
+FastAPI backend exposes model availability, encryption, decryption, plaintext
+and ciphertext classification, key-condition experiments, provenance and saved
+results. See [docs/UNIFIED_README.md](docs/UNIFIED_README.md) for the unified
+architecture, checkpoint availability and backend workflow guide.
+
 ## Contents
 
 - [How it works](#how-it-works)
@@ -188,6 +198,9 @@ stopped; finished variants are skipped. In the dashboard, upload a 28x28 test im
   16-hex key fingerprint.
 - Ciphertext is never resized; wrong sizes, blank keys and unknown schemes
   return `400`, missing model variants return `503`.
+- Prediction responses include `provenance_verified` and `warnings`. An
+  untrained model or a checkpoint without a verified provenance sidecar is
+  clearly marked; the API does not present it as a validated result.
 
 Full route, schema, privacy-mode and limitation documentation: [docs/API.md](docs/API.md).
 Interactive docs at `/docs`.
@@ -241,6 +254,8 @@ tests/               unit tests
 
 ## Documentation
 
+- `docs/UNIFIED_README.md` - unified branch architecture, backend workflow guide and checkpoint availability
+- `docs/API.md` - API routes, schemas, privacy modes and limitations
 - `docs/RESULTS.md` - every result row with per-class sensitivity
 - `docs/SECURITY.md` - measured security properties of the schemes
 - `docs/ATTACKS.md` - known-plaintext attack and key binding of the trained models

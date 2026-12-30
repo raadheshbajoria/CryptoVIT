@@ -292,6 +292,8 @@ def test_predict_plaintext_schema_and_variant_errors(client):
     assert data["key_used"] is False
     assert data["key_binding"] is None
     assert data["trained"] is False
+    assert data["provenance_verified"] is False
+    assert any("untrained" in item for item in data["warnings"])
     assert len(data["logits"]) == 7 and len(data["top5"]) == 5
 
     unknown = test_client.post(
@@ -412,6 +414,8 @@ def test_compare_schema_and_scheme_mismatch(client):
     assert data["encryption_scheme"] == "v1"
     assert data["key_fingerprint"] == key_fingerprint(KEY_A)
     assert data["encrypted"]["D"]["key_binding"]["role"] == "correct"
+    assert data["warnings"], "compare must surface warnings for untrained models"
+    assert data["encrypted"]["D"]["provenance_verified"] is False
 
     mismatch = test_client.post(
         "/compare",

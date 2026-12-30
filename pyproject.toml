@@ -49,7 +49,7 @@ addopts = "-q --tb=short"
 [tool.ruff]
 line-length = 100
 target-version = "py310"
-extend-exclude = ["experiments", "data"]
+extend-exclude = ["experiments", "data", "docs/archive"]
 
 [tool.ruff.format]
 line-ending = "lf"

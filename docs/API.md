@@ -140,6 +140,10 @@ All classification routes return the same top-level keys:
   "variant": "D",
   "model": "CryptoViT: patch embedding + key-aware positions (encrypted image)",
   "trained": true,
+  "provenance_verified": false,
+  "warnings": [
+    "Variant D checkpoint has no verified provenance sidecar; checkpoint integrity and run metadata are not validated."
+  ],
   "checkpoint": "experiments/.../checkpoint_epoch0001_acc0.5000.pt",
   "dataset": "cifar10",
   "input_spec": "cifar10_96",
@@ -169,6 +173,10 @@ All classification routes return the same top-level keys:
 - `trained=false`, `checkpoint=null` means no checkpoint was found and an
   untrained model is serving the demo path. The API says so; it does not
   report such a model as trained.
+- `provenance_verified` is `true` only when a sidecar provenance record was
+  found next to the checkpoint and its recorded SHA-256 matches the checkpoint.
+- `warnings` lists explicit notices when a model is untrained or its
+  checkpoint provenance is not verified. It is empty for a verified checkpoint.
 - `key_binding` is `null` for variants that do not use a key.
 - `ciphertext_authenticated` is always `false`. The model cannot prove which
   key encrypted an arbitrary ciphertext.
@@ -217,8 +225,11 @@ Fields: `file`, `key`, optional `scheme` (must equal the service scheme),
 optional `split_id`/`index` for `cv_chaos_v3`. Encrypts the upload on the server
 with the service scheme and classifies it with every loaded encrypted variant,
 plus the plaintext baseline `A` when loaded. Response contains `plaintext`,
-`encrypted`, `encryption_scheme`, `privacy_mode`, `server_encrypted: true` and
-the 16-hex `key_fingerprint`.
+`encrypted`, `warnings`, `encryption_scheme`, `privacy_mode`,
+`server_encrypted: true` and the 16-hex `key_fingerprint`. Each variant entry
+uses the prediction schema above. `/compare` is per-request live inference;
+saved benchmark results come only from `/results` and are absent (`404`) until
+validated `result_<variant>.json` files exist.
 
 ## Validation and errors
 

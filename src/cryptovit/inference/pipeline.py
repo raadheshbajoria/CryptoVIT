@@ -491,10 +491,25 @@ class ClassifierService:
         top = probs.topk(min(5, probs.numel())).indices.tolist()
         best = top[0]
         cfg = getattr(self, "cfg", None)
+        trained = self.trained.get(variant, False)
+        provenance_verified = (getattr(self, "provenance", None) or {}).get(variant) is not None
+        warnings: List[str] = []
+        if not trained:
+            warnings.append(
+                f"Variant {variant} has no trained checkpoint; predictions come from an "
+                "untrained model and are not research results."
+            )
+        elif not provenance_verified:
+            warnings.append(
+                f"Variant {variant} checkpoint has no verified provenance sidecar; "
+                "checkpoint integrity and run metadata are not validated."
+            )
         return {
             "variant": variant,
             "model": VARIANT_INFO[variant]["label"],
-            "trained": self.trained.get(variant, False),
+            "trained": trained,
+            "provenance_verified": provenance_verified,
+            "warnings": warnings,
             "checkpoint": getattr(self, "checkpoints", {}).get(variant),
             "dataset": cfg.dataset.name if cfg is not None else None,
             "input_spec": self.input_spec_name if hasattr(self, "cfg") else None,
@@ -591,22 +606,26 @@ class ClassifierService:
         out: Dict = {
             "plaintext": None,
             "encrypted": {},
+            "warnings": [],
             "encryption_scheme": self.scheme,
             "privacy_mode": getattr(self, "privacy_mode", "ciphertext_only"),
             "server_encrypted": True,
         }
         if "A" in self.models:
             out["plaintext"] = self.predict_plaintext(img_np)
+            out["warnings"].extend(f"A: {w}" for w in out["plaintext"]["warnings"])
         cipher = self.encrypt_cipher(img_np, key, split_id=split_id, index=index)
         fingerprint = str(cipher.metadata["key_fingerprint"])
         tensor = self.to_tensor(cipher.array, encrypted=True)
         for variant in ("B", "C", "D"):
             if variant in self.models:
-                out["encrypted"][variant] = self._classify(
+                prediction = self._classify(
                     variant,
                     tensor,
                     key,
                     expected_fingerprint=fingerprint if variant == "D" else None,
                 )
+                out["encrypted"][variant] = prediction
+                out["warnings"].extend(f"{variant}: {w}" for w in prediction["warnings"])
         out["key_fingerprint"] = fingerprint
         return out
